@@ -1,0 +1,5 @@
+Compared to integrations like [Keymaster](https://github.com/futuretense/keymaster), this integration may seem less powerful because it has a limited set of features in comparison. The philosophy with this integration is to avoid reinventing the wheel and trying to own support for features that could be enabled using other mechanisms, like automations.
+
+In my experience, the majority of additional features that Keymaster provides just reduce the number of automations you need to manually create, but they're also opinionated which means they won't work for every users needs and some users will have to create their own automations anyway. Almost everything (if not everything) that Keymaster natively supports but this integration doesn't can be built by you using automations. Eventually I hope to provide sample automations that you can modify to meet your needs while not having to start from scratch.
+
+If you identify a feature that can't be automated and would be useful to add to the integration, feel free to open an issue.
