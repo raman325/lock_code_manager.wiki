@@ -1,4 +1,4 @@
-The integration will emit a standardized event, regardless of the integration, called `lock_code_manager_state_changed`. The format of the event data is as follows:
+The integration will emit a standardized event, regardless of the integration, called `lock_code_manager_lock_state_changed`. The format of the event data is as follows:
 
 ``` yaml
 notification_source: event  # Can be event, state, or None
