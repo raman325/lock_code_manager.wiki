@@ -13,7 +13,7 @@ To have a dedicated dashboard in the left side panel that has all of your `Lock 
 ```yaml
 strategy:
     type: custom:lock-code-manager
-    include_code_slot_sensors: true // If set to false, the code slot sensors will not be displayed in the UI. This setting is optional and defaults to true
+    include_code_slot_sensors: true // If set to true, the code slot sensors will be displayed in the UI, otherwise they will be hidden. This setting is optional and defaults to false
 ```
 
 The Dashboard will now expose all of your lock configurations across multiple views.
@@ -27,7 +27,7 @@ strategy:
     type: custom:lock-code-manager
     config_entry_title: <Title of your config entry> // Use this or config_entry_id to display the right UI but not both!
     config_entry_id: <ID of your config entry> // Use this or config_entry_title to display the right UI but not both!
-    include_code_slot_sensors: true // If set to false, the code slot sensors will not be displayed in the UI. This setting is optional and defaults to true
+    include_code_slot_sensors: true // If set to true, the code slot sensors will be displayed in the UI, otherwise they will be hidden. This setting is optional and defaults to false
 ```
 
 Example minimal dashboard configuration using the view configuration:
