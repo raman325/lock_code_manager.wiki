@@ -38,4 +38,6 @@ views:
           type: custom:lock-code-manager
           config_entry_title: House Locks
           include_code_slot_sensors: false
+      icon: mdi:lock-smart
+      title: Lock Code Manager
 ```
