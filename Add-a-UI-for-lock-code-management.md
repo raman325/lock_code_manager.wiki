@@ -41,3 +41,6 @@ views:
       icon: mdi:lock-smart
       title: Lock Code Manager
 ```
+
+### Example
+![dashboard](https://github.com/raman325/lock_code_manager/assets/7746625/c5d02014-923f-44e8-876a-35642d34c381)
