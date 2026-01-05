@@ -91,7 +91,7 @@ views:
 
 Lock Code Manager provides two custom cards that can be used independently or are automatically included by the strategies.
 
-### Slot Card (`custom:lcm-slot-card`)
+### Slot Card (`custom:lcm-slot`)
 
 The slot card displays a single code slot with inline editing, real-time WebSocket updates,
 and collapsible sections. This is the default card used by the strategies.
@@ -123,7 +123,7 @@ and collapsible sections. This is the default card used by the strategies.
 **Example:**
 
 ```yaml
-type: custom:lcm-slot-card
+type: custom:lcm-slot
 config_entry_id: 1234567890abcdef
 slot: 1
 code_display: masked_with_reveal
@@ -131,7 +131,7 @@ collapsed_sections:
   - lock_status
 ```
 
-### Lock Codes Card (`custom:lcm-lock-codes-card`)
+### Lock Codes Card (`custom:lcm-lock-codes`)
 
 The lock codes card displays all code slots for a specific lock. It shows status badges,
 supports inline editing for unmanaged slots, and provides click-to-navigate for LCM-managed
@@ -157,7 +157,7 @@ slots.
 **Example:**
 
 ```yaml
-type: custom:lcm-lock-codes-card
+type: custom:lcm-lock-codes
 lock_entity_id: lock.front_door
 title: Front Door Codes
 code_display: masked_with_reveal
