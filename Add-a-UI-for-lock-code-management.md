@@ -22,29 +22,32 @@ strategy:
 
 ### Dashboard Options
 
-| Option                     | Required | Default              | Description                                                 |
-| -------------------------- | -------- | -------------------- | ----------------------------------------------------------- |
-| `use_slot_cards`           | No       | `true`               | Use streamlined slot cards instead of legacy entities cards |
-| `show_code_sensors`        | No       | `true`               | Show code sensors in lock status section                    |
-| `show_conditions`          | No       | `true`               | Show conditions section in slot cards                       |
-| `show_lock_status`         | No       | `true`               | Show lock status section in slot cards                      |
-| `show_lock_sync`           | No       | `true`               | Show sync status per lock in lock status                    |
-| `collapsed_sections`       | No       | `[]`                 | Which sections start collapsed (empty = all expanded)       |
-| `show_all_codes_for_locks` | No       | `true`               | Add cards showing all codes for each lock                   |
-| `code_display`             | No       | `masked_with_reveal` | Code visibility mode for slot cards and lock codes cards    |
+| Option                              | Required | Default              | Description                                                 |
+| ----------------------------------- | -------- | -------------------- | ----------------------------------------------------------- |
+| `use_slot_cards`                    | No       | `true`               | Use streamlined slot cards instead of legacy entities cards |
+| `show_code_sensors`                 | No       | `true`               | Show code sensors in lock status section                    |
+| `show_conditions`                   | No       | `true`               | Show conditions section in slot cards                       |
+| `show_lock_status`                  | No       | `true`               | Show lock status section in slot cards                      |
+| `show_lock_sync`                    | No       | `true`               | Show sync status per lock in lock status                    |
+| `collapsed_sections`                | No       | `[]`                 | Which sections start collapsed (empty = all expanded)       |
+| `show_per_configuration_lock_cards` | No       | `true`               | Show lock cards in per-config-entry views                   |
+| `show_all_lock_cards_view`          | No       | `true`               | Add a "User Codes" view with cards showing all lock codes   |
+| `code_display`                      | No       | `masked_with_reveal` | Code visibility mode for slot cards and lock codes cards    |
 
 **Legacy options** (still supported but deprecated):
 
 - `include_code_slot_sensors` → use `show_code_sensors`
 - `include_in_sync_sensors` → use `show_lock_sync`
 - `code_data_view_code_display` → use `code_display`
+- `show_all_codes_for_locks` → use `show_all_lock_cards_view` and/or `show_per_configuration_lock_cards`
 
 ### Example Dashboard Configuration
 
 ```yaml
 strategy:
   type: custom:lock-code-manager
-  show_all_codes_for_locks: true
+  show_all_lock_cards_view: true
+  show_per_configuration_lock_cards: true
   code_display: masked_with_reveal
   show_lock_sync: true
 ```
@@ -65,7 +68,7 @@ If you want to add Lock Code Manager to an existing dashboard, you can use the v
 | `show_lock_status`         | No       | `true`               | Show lock status section in slot cards                       |
 | `show_lock_sync`           | No       | `true`               | Show sync status per lock in lock status                     |
 | `collapsed_sections`       | No       | `[]`                 | Which sections start collapsed (empty = all expanded)        |
-| `show_all_codes_for_locks` | No       | `true`               | Append cards showing all codes for each lock                 |
+| `show_lock_cards`          | No       | `true`               | Append lock codes cards below the slot cards                 |
 | `code_display`             | No       | `masked_with_reveal` | Code visibility mode for slot cards and lock codes cards     |
 
 *Either `config_entry_id` or `config_entry_title` is required, but not both.
@@ -75,6 +78,7 @@ If you want to add Lock Code Manager to an existing dashboard, you can use the v
 - `include_code_slot_sensors` → use `show_code_sensors`
 - `include_in_sync_sensors` → use `show_lock_sync`
 - `code_data_view_code_display` → use `code_display`
+- `show_all_codes_for_locks` → use `show_lock_cards`
 
 ### Example View Configuration
 
@@ -85,6 +89,74 @@ views:
       config_entry_title: House Locks
     icon: mdi:lock-smart
     title: Lock Codes
+```
+
+## Section Strategies
+
+For advanced users building custom `sections`-type views, Lock Code Manager provides
+section strategies that generate cards when Home Assistant renders the section.
+
+> **Note:** Section strategies simply render a single card (`lcm-slot` or `lcm-lock-codes`)
+> within a grid section. You can use the cards directly in your dashboard without using
+> section strategies - see [Custom Cards](#custom-cards) below.
+
+### Slot Section Strategy (`custom:lock-code-manager-slot`)
+
+Renders a single slot section with either the new `lcm-slot` card or legacy entities card.
+
+| Option              | Required | Default              | Description                                                   |
+| ------------------- | -------- | -------------------- | ------------------------------------------------------------- |
+| `config_entry_id`   | Yes      | -                    | Config entry ID for the LCM instance                          |
+| `slot`              | Yes      | -                    | Slot number to display                                        |
+| `use_slot_cards`    | No       | `true`               | Use new lcm-slot card (`true`) or legacy entities card        |
+| `code_display`      | No       | `masked_with_reveal` | Code visibility mode                                          |
+| `show_conditions`   | No       | `true`               | Show conditions section                                       |
+| `show_lock_status`  | No       | `true`               | Show lock status section                                      |
+| `show_code_sensors` | No       | `true`               | Show code sensors in lock status                              |
+| `show_lock_sync`    | No       | `true`               | Show sync status per lock                                     |
+| `collapsed_sections`| No       | `[]`                 | Sections to collapse by default: `conditions`, `lock_status`  |
+
+**Example:**
+
+```yaml
+views:
+  - type: sections
+    title: Lock Codes
+    sections:
+      - strategy:
+          type: custom:lock-code-manager-slot
+          config_entry_id: 1234567890abcdef
+          slot: 1
+          code_display: masked_with_reveal
+      - strategy:
+          type: custom:lock-code-manager-slot
+          config_entry_id: 1234567890abcdef
+          slot: 2
+```
+
+### Lock Section Strategy (`custom:lock-code-manager-lock`)
+
+Renders a lock codes section showing all slots for a specific lock.
+
+| Option           | Required | Default              | Description                           |
+| ---------------- | -------- | -------------------- | ------------------------------------- |
+| `lock_entity_id` | Yes      | -                    | The entity ID of the lock             |
+| `code_display`   | No       | `masked_with_reveal` | Code visibility mode                  |
+
+**Example:**
+
+```yaml
+views:
+  - type: sections
+    title: All Lock Codes
+    sections:
+      - strategy:
+          type: custom:lock-code-manager-lock
+          lock_entity_id: lock.front_door
+          code_display: masked
+      - strategy:
+          type: custom:lock-code-manager-lock
+          lock_entity_id: lock.back_door
 ```
 
 ## Custom Cards
