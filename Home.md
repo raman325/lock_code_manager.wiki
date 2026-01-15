@@ -11,7 +11,7 @@ Welcome to the Lock Code Manager wiki!
 ## Features
 
 - [[Tracking-lock-state-change-events]] - Listen for lock events in automations
-- [[Using-a-Calendar-to-control-a-slot's-PIN]] - Schedule PIN access with calendars
+- [[Using-Condition-Entities]] - Control PIN access with calendars, schedules, and more
 - [[Using-"Number-of-Uses"]] - Limit how many times a PIN can be used
 - [[Notifications]] - Set up notifications for lock events
 
