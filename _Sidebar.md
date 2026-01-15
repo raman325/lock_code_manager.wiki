@@ -7,7 +7,7 @@
 
 **Features**
 - [[Tracking lock state change events|Tracking-lock-state-change-events]]
-- [[Using a Calendar|Using-a-Calendar-to-control-a-slot's-PIN]]
+- [[Using Condition Entities|Using-Condition-Entities]]
 - [[Number of Uses|Using-"Number-of-Uses"]]
 - [[Notifications]]
 
