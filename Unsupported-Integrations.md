@@ -23,11 +23,12 @@ to the ESPHome project.
 
 **Status:** Not possible
 
-Three integrations exist for Yale/August locks:
+Four integrations exist for Yale/August locks:
 
 | Integration | Library | Notes |
 | ----------- | ------- | ----- |
-| `yale` | `yalexs` | Can READ PINs but cannot create/update/delete them |
+| `august` | `yalexs` | Can READ PINs but cannot create/update/delete them |
+| `yale` | `yalexs` | Same library as `august` - can READ PINs but cannot manage them |
 | `yalexs_ble` | `yalexs-ble` | Only supports lock/unlock/securemode via Bluetooth |
 | `yale_smart_alarm` | `yalesmartalarmclient` | Can use PIN to unlock, but cannot manage PINs |
 
