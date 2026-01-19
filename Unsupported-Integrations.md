@@ -19,19 +19,6 @@ managing user codes on keypads.
 firmware and expose it through the ESPHome API. This would be a significant feature addition
 to the ESPHome project.
 
-## Matter
-
-**Status:** Not possible (currently)
-
-The Matter protocol includes a Door Lock cluster with user credential management capabilities.
-However, the Home Assistant Matter integration and the underlying `python-matter-server`
-library only expose basic lock/unlock operations - the credential management features are
-not implemented.
-
-**What would need to change:** The `python-matter-server` library and the Home Assistant
-Matter integration would need to expose the Door Lock cluster's credential management
-commands (SetCredential, GetCredential, ClearCredential, etc.).
-
 ## Yale / August
 
 **Status:** Not possible
@@ -59,5 +46,4 @@ typically the underlying Python library - not Lock Code Manager itself. Contribu
 code management features to those upstream libraries would enable LCM support.
 
 - **ESPHome:** [esphome/esphome](https://github.com/esphome/esphome)
-- **Matter:** [home-assistant-libs/python-matter-server](https://github.com/home-assistant-libs/python-matter-server)
 - **Yale/August:** [bdraco/yalexs](https://github.com/bdraco/yalexs)
