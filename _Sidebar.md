@@ -21,3 +21,4 @@
 
 **FAQ**
 - [[Why is 'x' not supported?|Why-is-'x'-not-supported?-Will-it-be-supported-in-the-future?]]
+- [[Unsupported Integrations|Unsupported-Integrations]]

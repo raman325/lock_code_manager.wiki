@@ -28,6 +28,7 @@ Welcome to the Lock Code Manager wiki!
 ## FAQ
 
 - [[Why-is-'x'-not-supported?-Will-it-be-supported-in-the-future?]]
+- [[Unsupported-Integrations]] - Lock integrations that cannot currently be supported
 
 ---
 
