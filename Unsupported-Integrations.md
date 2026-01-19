@@ -1,9 +1,12 @@
-# Unsupported Integrations
+# Integrations That Cannot Currently Be Supported
 
-Some Home Assistant lock integrations cannot support Lock Code Manager due to limitations in
-their underlying libraries or protocols. The Home Assistant lock platform only requires
-lock/unlock operations - user code management is optional and many integrations don't
-expose it.
+Many lock integrations don't yet have Lock Code Manager providers, but could potentially be
+added in the future (see [[Adding a Provider|Adding-a-Provider]]). The integrations listed
+on this page are different - they **cannot** be supported due to fundamental limitations in
+their underlying libraries or protocols.
+
+The Home Assistant lock platform only requires lock/unlock operations. User code management
+is optional, and these integrations don't expose it.
 
 ## ESPHome
 
