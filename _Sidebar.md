@@ -8,6 +8,7 @@
 **Features**
 - [[Tracking lock state change events|Tracking-lock-state-change-events]]
 - [[Using Condition Entities|Using-Condition-Entities]]
+- [[Unsupported Condition Entities|Unsupported-Condition-Entity-Integrations]]
 - [[Number of Uses|Using-"Number-of-Uses"]]
 - [[Notifications]]
 

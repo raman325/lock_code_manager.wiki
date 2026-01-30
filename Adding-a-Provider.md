@@ -193,6 +193,57 @@ def clear_usercode(self, code_slot: int) -> bool:
         raise LockDisconnected(f"Cannot clear code: {err}") from err
 ```
 
+### Optimistic Updates (Important for Push-Based Providers)
+
+For providers where the underlying integration's value cache updates asynchronously
+(e.g., via push notifications), the base class coordinator refresh may read stale data
+after a successful set/clear operation. This causes sync loops where LCM sees a mismatch
+and repeatedly retries the operation.
+
+**When to use optimistic updates:**
+
+- Your integration confirms command success (e.g., lock acknowledges the command)
+- But the value cache updates asynchronously via events/push notifications
+- Example: Z-Wave JS - commands are acknowledged by the lock via Supervision CC, but
+  the JS value cache updates later via push notification
+
+**How to implement:**
+
+After a successful set or clear operation, immediately update the coordinator with the
+expected value:
+
+```python
+async def async_set_usercode(
+    self, code_slot: int, usercode: int | str, name: str | None = None
+) -> bool:
+    """Set a usercode on a code slot."""
+    # ... perform the set operation ...
+    await self._call_service_to_set_code(code_slot, usercode)
+
+    # Optimistic update: command succeeded, update coordinator immediately
+    # This prevents sync loops from reading stale cache data
+    if self.coordinator:
+        self.coordinator.push_update({code_slot: usercode})
+
+    return True
+
+async def async_clear_usercode(self, code_slot: int) -> bool:
+    """Clear a usercode from a code slot."""
+    # ... perform the clear operation ...
+    await self._call_service_to_clear_code(code_slot)
+
+    # Optimistic update: command succeeded, update coordinator immediately
+    if self.coordinator:
+        self.coordinator.push_update({code_slot: ""})
+
+    return True
+```
+
+**When NOT needed:**
+
+Providers with synchronous caches (like Virtual) don't need optimistic updates because
+`get_usercodes()` returns the updated value immediately after set/clear.
+
 ## Step 4: Implement Optional Methods
 
 ### hard_refresh_codes() (Recommended)

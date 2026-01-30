@@ -12,6 +12,7 @@ Welcome to the Lock Code Manager wiki!
 
 - [[Tracking-lock-state-change-events]] - Listen for lock events in automations
 - [[Using-Condition-Entities]] - Control PIN access with calendars, schedules, and more
+- [[Unsupported-Condition-Entity-Integrations]] - Condition entities that don't work with LCM
 - [[Using-"Number-of-Uses"]] - Limit how many times a PIN can be used
 - [[Notifications]] - Set up notifications for lock events
 

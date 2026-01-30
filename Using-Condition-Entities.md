@@ -85,11 +85,28 @@ Then reference it in your slot config:
 - Integrate with alarm systems (only allow access when disarmed)
 - Weather-based access (e.g., allow contractor access only on non-rainy days)
 
+## Useful Integrations for Creating Condition Entities
+
+These integrations are particularly useful for creating condition entities:
+
+| Integration | Description |
+| ----------- | ----------- |
+| **[Template](https://www.home-assistant.io/integrations/template/)** | Create binary sensors or switches with custom logic using Jinja2 templates. Great for combining multiple conditions. |
+| **[MQTT](https://www.home-assistant.io/integrations/mqtt/)** | Create entities controlled by external systems. Useful when access logic is managed outside Home Assistant. |
+| **[Group](https://www.home-assistant.io/integrations/group/)** | Combine multiple binary sensors into one. Access granted when all/any conditions are met. |
+| **[Workday](https://www.home-assistant.io/integrations/workday/)** | Binary sensor that's `on` on workdays (configurable for your country/region). |
+| **[Time of Day](https://www.home-assistant.io/integrations/tod/)** | Binary sensor based on time ranges, including sunrise/sunset offsets. |
+
+Know of another useful integration? Please [edit this wiki page](https://github.com/raman325/lock_code_manager/wiki/Using-Condition-Entities/_edit) to add it!
+
+**Note:** Some integrations create entities that appear compatible but have state semantics that don't work with LCM. See [[Unsupported Condition Entity Integrations|Unsupported-Condition-Entity-Integrations]] for details.
+
 ## Migration from `calendar` (v1.0.0+)
 
 If you previously used the `calendar` configuration key, your configuration will be automatically migrated to use `entity_id`. No action is required.
 
 **Before (v0.9.x and earlier):**
+
 ```yaml
 1:
   pin: "1234"
@@ -97,6 +114,7 @@ If you previously used the `calendar` configuration key, your configuration will
 ```
 
 **After (v1.0.0+):**
+
 ```yaml
 1:
   pin: "1234"
