@@ -15,6 +15,7 @@ Welcome to the Lock Code Manager wiki!
 - [[Unsupported-Condition-Entity-Integrations]] - Condition entities that don't work with LCM
 - [[Using-"Number-of-Uses"]] - Limit how many times a PIN can be used
 - [[Notifications]] - Set up notifications for lock events
+- [[Blueprints]] - Ready-to-use automations and templates for common scenarios
 
 ## Advanced
 
@@ -25,6 +26,12 @@ Welcome to the Lock Code Manager wiki!
 - [[Development-Guide]] - Architecture overview and dev container setup
 - [[Adding-a-Provider]] - Step-by-step guide to add support for a new lock integration
 - [[Provider-State-Management]] - Understanding poll vs push modes
+
+## Troubleshooting
+
+- [[Troubleshooting]] - Guidance for diagnosing issues and filing bug reports
+- [[Troubleshooting-Debug-Logs]] - How to enable debug logging for LCM
+- [[Troubleshooting-Device-Diagnostics]] - How to download diagnostics for your lock device
 
 ## FAQ
 

@@ -11,6 +11,7 @@
 - [[Unsupported Condition Entities|Unsupported-Condition-Entity-Integrations]]
 - [[Number of Uses|Using-"Number-of-Uses"]]
 - [[Notifications]]
+- [[Blueprints]]
 
 **Advanced**
 - [[Advanced Usage|Advanced-Usage]]
@@ -19,6 +20,11 @@
 - [[Development Guide|Development-Guide]]
 - [[Adding a Provider|Adding-a-Provider]]
 - [[Provider State Management|Provider-State-Management]]
+
+**Troubleshooting**
+- [[Troubleshooting]]
+- [[Debug Logs|Troubleshooting-Debug-Logs]]
+- [[Device Diagnostics|Troubleshooting-Device-Diagnostics]]
 
 **FAQ**
 - [[Why is 'x' not supported?|Why-is-'x'-not-supported?-Will-it-be-supported-in-the-future?]]
