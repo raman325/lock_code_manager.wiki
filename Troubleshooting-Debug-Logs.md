@@ -41,6 +41,13 @@ homeassistant.components.zwave_js: debug
 
 This resets when HA restarts.
 
+## Disabling Debug Logging
+
+Debug logging is verbose and can impact performance and fill up your log file. Once you've captured the logs you need, reverse the process:
+
+- **If you edited `configuration.yaml`:** Remove the `logger` lines you added (or set them back to `warning`) and restart HA.
+- **If you used the `logger.set_level` service:** Simply restart HA — the temporary setting will be cleared automatically.
+
 ## What to Include in a Bug Report
 
 - All `lock_code_manager` and lock integration log lines from **before** the issue occurs through the issue itself. Context leading up to the problem is often more useful than the error alone.
