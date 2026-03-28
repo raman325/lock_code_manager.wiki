@@ -24,6 +24,7 @@
 - [[Troubleshooting]]
 - [[Debug Logs|Troubleshooting-Debug-Logs]]
 - [[Device Diagnostics|Troubleshooting-Device-Diagnostics]]
+- [[Browser Console Logs|Troubleshooting-Browser-Console-Logs]]
 
 **FAQ**
 - [[Why is 'x' not supported?|Why-is-'x'-not-supported?-Will-it-be-supported-in-the-future?]]

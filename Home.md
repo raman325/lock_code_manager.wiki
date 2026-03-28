@@ -31,6 +31,7 @@ Welcome to the Lock Code Manager wiki!
 - [[Troubleshooting]] - Guidance for diagnosing issues and filing bug reports
 - [[Troubleshooting-Debug-Logs]] - How to enable debug logging for LCM
 - [[Troubleshooting-Device-Diagnostics]] - How to download diagnostics for your lock device
+- [[Troubleshooting-Browser-Console-Logs]] - How to capture browser console logs for frontend issues
 
 ## FAQ
 
