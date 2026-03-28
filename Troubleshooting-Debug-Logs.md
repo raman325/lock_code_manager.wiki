@@ -14,7 +14,7 @@ logger:
     homeassistant.components.zwave_js: debug
 ```
 
-> **Note:** If your lock uses a different integration (not Z-Wave JS), replace `homeassistant.components.zwave_js` with the appropriate logger for your lock's integration.
+> **Note:** If your lock uses a different integration, replace `zwave_js` with your lock integration's domain (e.g., `homeassistant.components.mqtt` for MQTT).
 
 This enables debug logging for both LCM (config flow, providers, entity platforms, etc.) and the lock integration so you can see the full picture of what's happening on both sides.
 
