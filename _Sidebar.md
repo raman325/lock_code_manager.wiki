@@ -11,7 +11,6 @@
 - [[Unsupported Condition Entities|Unsupported-Condition-Entity-Integrations]]
 - [[Number of Uses|Using-"Number-of-Uses"]]
 - [[Notifications]]
-- [[Blueprints]]
 
 **Advanced**
 - [[Advanced Usage|Advanced-Usage]]

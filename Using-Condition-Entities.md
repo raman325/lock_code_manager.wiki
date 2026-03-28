@@ -85,8 +85,6 @@ Then reference it in your slot config:
 - Integrate with alarm systems (only allow access when disarmed)
 - Weather-based access (e.g., allow contractor access only on non-rainy days)
 
-> **Tip:** The [[Calendar Condition blueprint|Blueprints#calendar-condition]] can generate a binary sensor from calendar events with optional filtering — no YAML needed.
-
 ## Useful Integrations for Creating Condition Entities
 
 These integrations are particularly useful for creating condition entities:

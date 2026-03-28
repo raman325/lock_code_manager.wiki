@@ -15,7 +15,6 @@ Welcome to the Lock Code Manager wiki!
 - [[Unsupported-Condition-Entity-Integrations]] - Condition entities that don't work with LCM
 - [[Using-"Number-of-Uses"]] - Limit how many times a PIN can be used
 - [[Notifications]] - Set up notifications for lock events
-- [[Blueprints]] - Ready-to-use automations and templates for common scenarios
 
 ## Advanced
 

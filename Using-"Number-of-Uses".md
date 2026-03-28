@@ -1,3 +1,1 @@
 When "Number of Uses" is enabled for a slot, you can specify the number of times a PIN can be used to unlock a lock before the PIN is disabled. Note that the "Number of Uses" feature will only work if the lock(s) you are integrating with support tracking which PIN is used to unlock the door.
-
-> **Tip:** The [[Slot Usage Limiter blueprint|Blueprints#slot-usage-limiter]] provides an `input_number`-based alternative. It gives you an externally visible counter that you can inspect or reset from dashboards and automations.
