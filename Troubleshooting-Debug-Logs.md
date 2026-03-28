@@ -22,11 +22,10 @@ This enables debug logging for both LCM (config flow, providers, entity platform
 
 1. Enable debug logging as shown above and restart HA.
 2. Reproduce the issue.
-3. Go to **Settings → System → Logs** and click **Load full logs**.
-4. Filter or search for `lock_code_manager` and your lock integration.
-5. Copy the relevant log lines into your bug report, or download the full log file.
+3. Go to **Settings → System → Logs → Download full log** and download the log file.
+4. Upload the full log file to your bug report, or paste relevant snippets.
 
-> **Tip:** You can download the full log file from **Settings → System → Logs → Download full log**. This is helpful for intermittent issues where you need the complete timeline, and avoids GitHub's paste size limits.
+> **Tip:** Sharing the full log file is preferred over snippets — it preserves context that may be important for diagnosis and avoids accidentally filtering out relevant entries.
 
 ## Temporary Debug Logging (No Restart)
 
