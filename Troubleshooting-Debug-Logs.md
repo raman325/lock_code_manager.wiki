@@ -11,19 +11,22 @@ logger:
   default: warning
   logs:
     custom_components.lock_code_manager: debug
+    homeassistant.components.zwave_js: debug
 ```
 
-This enables debug logging for all LCM modules (config flow, providers, entity platforms, etc.).
+> **Note:** If your lock uses a different integration (not Z-Wave JS), replace `homeassistant.components.zwave_js` with the appropriate logger for your lock's integration.
+
+This enables debug logging for both LCM (config flow, providers, entity platforms, etc.) and the lock integration so you can see the full picture of what's happening on both sides.
 
 ## Capturing Logs for a Bug Report
 
 1. Enable debug logging as shown above and restart HA.
 2. Reproduce the issue.
 3. Go to **Settings → System → Logs** and click **Load full logs**.
-4. Filter or search for `lock_code_manager`.
-5. Copy the relevant log lines into your bug report.
+4. Filter or search for `lock_code_manager` and your lock integration.
+5. Copy the relevant log lines into your bug report, or download the full log file.
 
-> **Tip:** You can also download the full log file from **Settings → System → Logs → Download full log**. This is helpful for intermittent issues where you need the complete timeline.
+> **Tip:** You can download the full log file from **Settings → System → Logs → Download full log**. This is helpful for intermittent issues where you need the complete timeline, and avoids GitHub's paste size limits.
 
 ## Temporary Debug Logging (No Restart)
 
@@ -33,28 +36,16 @@ If you don't want to edit `configuration.yaml`, you can enable debug logging tem
 
 ```yaml
 custom_components.lock_code_manager: debug
+homeassistant.components.zwave_js: debug
 ```
 
 This resets when HA restarts.
 
 ## What to Include in a Bug Report
 
-- All `lock_code_manager` log lines from **before** the issue occurs through the issue itself. Context leading up to the problem is often more useful than the error alone.
-- If the logs are long, attach them as a file rather than pasting inline.
+- All `lock_code_manager` and lock integration log lines from **before** the issue occurs through the issue itself. Context leading up to the problem is often more useful than the error alone.
+- If the logs are long, upload them as a file rather than pasting inline.
 - **Do not redact entity IDs or state values** unless they contain sensitive information (like PINs). Entity names and states are critical for diagnosis.
 - **Do redact PINs** if they appear in the logs.
-
-## Lock Integration Logs
-
-If the issue involves codes not being set on the lock itself, you may also want to enable debug logging for your lock's integration:
-
-```yaml
-logger:
-  default: warning
-  logs:
-    custom_components.lock_code_manager: debug
-    # Add your lock integration's logger, e.g.:
-    homeassistant.components.zwave_js: debug
-```
 
 [[← Back to Troubleshooting|Troubleshooting]]
