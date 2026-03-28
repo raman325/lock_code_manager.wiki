@@ -25,7 +25,7 @@ This enables debug logging for both LCM (config flow, providers, entity platform
 3. Go to **Settings → System → Logs → Download full log** and download the log file.
 4. Upload the full log file to your bug report, or paste relevant snippets.
 
-> **Tip:** Sharing the full log file is preferred over snippets — it preserves context that may be important for diagnosis and avoids accidentally filtering out relevant entries.
+> **Tip:** Sharing the full log file is preferred — it preserves context that may be important for diagnosis. If you share a snippet instead, include a **continuous time range** with extra time before and after the issue. Don't stitch together separate log sections — that risks losing important context between them.
 
 ## Temporary Debug Logging (No Restart)
 
