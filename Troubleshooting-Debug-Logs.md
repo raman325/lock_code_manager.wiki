@@ -52,6 +52,6 @@ Debug logging is verbose and can impact performance and fill up your log file. O
 - All `lock_code_manager` and lock integration log lines from **before** the issue occurs through the issue itself. Context leading up to the problem is often more useful than the error alone.
 - If the logs are long, upload them as a file rather than pasting inline.
 - **Do not redact entity IDs or state values** unless they contain sensitive information (like PINs). Entity names and states are critical for diagnosis.
-- **Do redact PINs** if they appear in the logs.
+- **PINs are automatically obfuscated** in debug logs as `pin#xxxxxxxx` (an 8-character hex hash). The same PIN on the same lock always produces the same hash, so you can track a specific PIN across log entries without the actual code being exposed. Different locks and different HA instances produce different hashes for the same PIN. You do not need to redact these hashes when sharing logs.
 
 [[← Back to Troubleshooting|Troubleshooting]]
