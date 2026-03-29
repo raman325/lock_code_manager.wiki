@@ -84,13 +84,13 @@ def connection_check_interval(self) -> timedelta | None:
 
 ## Step 3: Implement Required Methods
 
-### is_connection_up()
+### is_integration_connected()
 
-Check if the lock is reachable:
+Check if the integration's client/driver/broker is connected:
 
 ```python
-def is_connection_up(self) -> bool:
-    """Return whether connection to lock is up."""
+def is_integration_connected(self) -> bool:
+    """Return whether the integration is connected."""
     # Option 1: Check config entry state
     if self.lock_config_entry:
         return self.lock_config_entry.state == ConfigEntryState.LOADED
@@ -108,15 +108,13 @@ def is_connection_up(self) -> bool:
 Return current usercodes from the lock:
 
 ```python
-def get_usercodes(self) -> dict[int, int | str]:
-    """Get dictionary of code slots and usercodes.
-
-    Returns:
-        Dict mapping slot number to usercode.
-        Empty string "" for cleared/unused slots.
+def get_usercodes(self) -> dict[int, str | None]:
+    """
+    Get dictionary of code slots and usercodes.
 
     Raises:
         LockDisconnected: If lock cannot be communicated with.
+
     """
     try:
         # Get usercodes from your integration
@@ -138,26 +136,25 @@ Set a usercode on a slot:
 
 ```python
 def set_usercode(
-    self, code_slot: int, usercode: int | str, name: str | None = None
+    self, code_slot: int, usercode: str, name: str | None = None
 ) -> bool:
-    """Set a usercode on a code slot.
-
-    Returns:
-        True if value changed, False if already set to this value.
+    """
+    Set a usercode on a code slot.
 
     Raises:
         LockDisconnected: If lock cannot be communicated with.
+
     """
     try:
         device = self._get_device()
 
         # Optional: Check if already set to avoid unnecessary writes
         current = device.get_code(code_slot)
-        if current == str(usercode):
+        if current == usercode:
             return False
 
         # Set the code
-        device.set_code(code_slot, str(usercode), name=name)
+        device.set_code(code_slot, usercode, name=name)
         return True
 
     except SomeDeviceError as err:
@@ -170,13 +167,12 @@ Clear a usercode from a slot:
 
 ```python
 def clear_usercode(self, code_slot: int) -> bool:
-    """Clear a usercode from a code slot.
-
-    Returns:
-        True if value changed, False if already cleared.
+    """
+    Clear a usercode from a code slot.
 
     Raises:
         LockDisconnected: If lock cannot be communicated with.
+
     """
     try:
         device = self._get_device()
@@ -193,57 +189,6 @@ def clear_usercode(self, code_slot: int) -> bool:
         raise LockDisconnected(f"Cannot clear code: {err}") from err
 ```
 
-### Optimistic Updates (Important for Push-Based Providers)
-
-For providers where the underlying integration's value cache updates asynchronously
-(e.g., via push notifications), the base class coordinator refresh may read stale data
-after a successful set/clear operation. This causes sync loops where LCM sees a mismatch
-and repeatedly retries the operation.
-
-**When to use optimistic updates:**
-
-- Your integration confirms command success (e.g., lock acknowledges the command)
-- But the value cache updates asynchronously via events/push notifications
-- Example: Z-Wave JS - commands are acknowledged by the lock via Supervision CC, but
-  the JS value cache updates later via push notification
-
-**How to implement:**
-
-After a successful set or clear operation, immediately update the coordinator with the
-expected value:
-
-```python
-async def async_set_usercode(
-    self, code_slot: int, usercode: int | str, name: str | None = None
-) -> bool:
-    """Set a usercode on a code slot."""
-    # ... perform the set operation ...
-    await self._call_service_to_set_code(code_slot, usercode)
-
-    # Optimistic update: command succeeded, update coordinator immediately
-    # This prevents sync loops from reading stale cache data
-    if self.coordinator:
-        self.coordinator.push_update({code_slot: usercode})
-
-    return True
-
-async def async_clear_usercode(self, code_slot: int) -> bool:
-    """Clear a usercode from a code slot."""
-    # ... perform the clear operation ...
-    await self._call_service_to_clear_code(code_slot)
-
-    # Optimistic update: command succeeded, update coordinator immediately
-    if self.coordinator:
-        self.coordinator.push_update({code_slot: ""})
-
-    return True
-```
-
-**When NOT needed:**
-
-Providers with synchronous caches (like Virtual) don't need optimistic updates because
-`get_usercodes()` returns the updated value immediately after set/clear.
-
 ## Step 4: Implement Optional Methods
 
 ### hard_refresh_codes() (Recommended)
@@ -251,7 +196,7 @@ Providers with synchronous caches (like Virtual) don't need optimistic updates b
 If your integration caches data, implement hard refresh:
 
 ```python
-def hard_refresh_codes(self) -> dict[int, int | str]:
+def hard_refresh_codes(self) -> dict[int, str | None]:
     """Force refresh from device and return all codes."""
     try:
         device = self._get_device()
@@ -438,13 +383,13 @@ class SmartLockLock(BaseLock):
         """Return scan interval for usercodes."""
         return timedelta(minutes=1)
 
-    def is_connection_up(self) -> bool:
+    def is_integration_connected(self) -> bool:
         """Return whether connection to lock is up."""
         if self.lock_config_entry:
             return self.lock_config_entry.state == ConfigEntryState.LOADED
         return True
 
-    def get_usercodes(self) -> dict[int, int | str]:
+    def get_usercodes(self) -> dict[int, str | None]:
         """Get dictionary of code slots and usercodes."""
         try:
             # Replace with your integration's API
@@ -454,11 +399,11 @@ class SmartLockLock(BaseLock):
             raise LockDisconnected(str(err)) from err
 
     def set_usercode(
-        self, code_slot: int, usercode: int | str, name: str | None = None
+        self, code_slot: int, usercode: str, name: str | None = None
     ) -> bool:
         """Set a usercode on a code slot."""
         try:
-            self._set_code_on_device(code_slot, str(usercode))
+            self._set_code_on_device(code_slot, usercode)
             return True
         except Exception as err:
             raise LockDisconnected(str(err)) from err
@@ -486,14 +431,6 @@ class SmartLockLock(BaseLock):
         # TODO: Implement for your integration
         raise NotImplementedError()
 ```
-
-## Finalizing
-
-After implementing your provider:
-
-1. Update the README to mention support for the new integration
-2. Add the integration to the `after_dependencies` list in `manifest.json`
-3. Submit a PR with all of these changes
 
 ## Testing Your Provider
 
@@ -570,7 +507,7 @@ async def test_clear_usercode(hass, mock_lock):
 
 **Connection state issues:**
 
-- Verify `is_connection_up()` accurately reflects device state
+- Verify `is_integration_connected()` accurately reflects device state
 - Check that `lock_config_entry` is set correctly
 
 ### Debug Logging
@@ -582,7 +519,7 @@ import logging
 
 _LOGGER = logging.getLogger(__name__)
 
-def get_usercodes(self) -> dict[int, int | str]:
+def get_usercodes(self) -> dict[int, str | None]:
     _LOGGER.debug("Getting usercodes for %s", self.lock.entity_id)
     codes = self._fetch_codes()
     _LOGGER.debug("Got codes: %s", {k: "****" for k in codes})
@@ -601,5 +538,5 @@ logger:
 ## Next Steps
 
 - Review existing providers (`zwave_js.py`, `virtual.py`) for examples
-- Read [[Provider-State-Management]] for advanced topics
+- Read [[Provider State Management]] for advanced topics
 - Submit a PR to add your provider to the main repository
