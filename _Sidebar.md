@@ -14,6 +14,7 @@
 
 **Advanced**
 - [[Advanced Usage|Advanced-Usage]]
+- [[Architecture]]
 
 **Development**
 - [[Development Guide|Development-Guide]]
