@@ -6,17 +6,14 @@ Welcome to the Lock Code Manager wiki!
 
 - [[Add-a-UI-for-lock-code-management]] - Set up dashboards and cards for managing PINs
 - [[Configuration-Structure]] - YAML configuration format
-- [[Akuvox-integration]] - Use with Akuvox smart locks and intercoms
-- [[Matter-integration]] - Use with Matter-compatible locks
-- [[Schlage-integration]] - Use with Schlage WiFi locks
-- [[Virtual-integration]] - Test with virtual locks before using real ones
 
 ## Features
 
+- [[Blueprints]] - Usage limiting, calendar-driven PINs, and more
 - [[Tracking-lock-state-change-events]] - Listen for lock events in automations
 - [[Using-Condition-Entities]] - Control PIN access with calendars, schedules, and more
 - [[Unsupported-Condition-Entity-Integrations]] - Condition entities that don't work with LCM
-- [[Using-"Number-of-Uses"]] - Limit how many times a PIN can be used
+- [[Using-"Number-of-Uses"]] - Limit how many times a PIN can be used *(deprecated)*
 - [[Notifications]] - Set up notifications for lock events
 
 ## Advanced
@@ -40,6 +37,14 @@ Welcome to the Lock Code Manager wiki!
 
 - [[Why-is-'x'-not-supported?-Will-it-be-supported-in-the-future?]]
 - [[Unsupported-Integrations]] - Lock integrations that cannot currently be supported
+
+## Supported Integrations
+
+- [[Akuvox-integration]] - Akuvox smart locks and intercoms
+- [[Matter-integration]] - Matter-compatible locks
+- [[Schlage-integration]] - Schlage WiFi locks
+- [[Virtual-integration]] - Virtual locks for testing
+- [[Z-Wave-integration]] - Z-Wave locks
 
 ---
 

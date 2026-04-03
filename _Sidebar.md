@@ -3,16 +3,13 @@
 **Getting Started**
 - [[Add a UI for lock code management|Add-a-UI-for-lock-code-management]]
 - [[Configuration Structure|Configuration-Structure]]
-- [[Akuvox integration|Akuvox-integration]]
-- [[Matter integration|Matter-integration]]
-- [[Schlage integration|Schlage-integration]]
-- [[Virtual integration|Virtual-integration]]
 
 **Features**
+- [[Blueprints]]
 - [[Tracking lock state change events|Tracking-lock-state-change-events]]
 - [[Using Condition Entities|Using-Condition-Entities]]
 - [[Unsupported Condition Entities|Unsupported-Condition-Entity-Integrations]]
-- [[Number of Uses|Using-"Number-of-Uses"]]
+- [[Number of Uses|Using-"Number-of-Uses"]] *(deprecated)*
 - [[Notifications]]
 
 **Advanced**
@@ -33,3 +30,10 @@
 **FAQ**
 - [[Why is 'x' not supported?|Why-is-'x'-not-supported?-Will-it-be-supported-in-the-future?]]
 - [[Unsupported Integrations|Unsupported-Integrations]]
+
+**Supported Integrations**
+- [[Akuvox|Akuvox-integration]]
+- [[Matter|Matter-integration]]
+- [[Schlage|Schlage-integration]]
+- [[Virtual|Virtual-integration]]
+- [[Z-Wave|Z-Wave-integration]]

@@ -1,6 +1,6 @@
 # Matter Integration
 
-Lock Code Manager supports Matter locks that have the User Management (USR) feature with PIN credential support.
+Lock Code Manager supports Matter locks that have the User Management (USR) feature with PIN credential support via the [Matter](https://www.home-assistant.io/integrations/matter/) integration.
 
 ## How It Works
 

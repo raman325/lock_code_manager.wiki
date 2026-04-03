@@ -1,6 +1,6 @@
 # Schlage Integration
 
-Lock Code Manager supports Schlage WiFi locks (Encode, Encode Plus) via the Home Assistant Schlage integration.
+Lock Code Manager supports Schlage WiFi locks (Encode, Encode Plus) via the [Schlage](https://www.home-assistant.io/integrations/schlage/) integration.
 
 ## How It Works
 
