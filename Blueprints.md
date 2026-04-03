@@ -1,6 +1,8 @@
 # Blueprints
 
-Lock Code Manager provides Home Assistant blueprints for common automation patterns. Import them using the buttons below, or copy the YAML files from the [`blueprints/`](https://github.com/raman325/lock_code_manager/tree/main/blueprints) directory in the repository.
+Lock Code Manager provides Home Assistant blueprints for advanced automation use cases. These blueprints let you build custom workflows on top of LCM without modifying the integration itself.
+
+Import them using the buttons below, or copy the YAML files from the [`blueprints/`](https://github.com/raman325/lock_code_manager/tree/main/blueprints) directory in the repository.
 
 ## Slot Usage Limiter
 
@@ -25,7 +27,7 @@ Decrements an `input_number` helper each time a code slot PIN is used. When the 
 | **Uses counter** | An `input_number` helper that tracks remaining uses. | *(required)* |
 | **Initial uses on re-enable** | When > 0, the counter resets to this value each time the slot is re-enabled. Set to 0 to disable auto-reset. | `0` |
 
-> **Tip:** This blueprint provides an `input_number`-based alternative to the built-in [[Number of Uses|Using-"Number-of-Uses"]] feature. Use this if you want external visibility into the remaining count or need to programmatically reset it.
+> **Note:** This blueprint replaces the built-in [[Number of Uses|Using-"Number-of-Uses"]] feature with an `input_number`-based approach. It provides external visibility into the remaining count and allows programmatic reset via automations or the UI.
 
 ---
 
@@ -119,3 +121,61 @@ Your PIN and slot number templates can use these variables:
 
 - Extract a 4-digit PIN from description: `{{ description | regex_findall('\b\d{4}\b') | first | default('') }}`
 - Use the first 4 characters of the event title: `{{ message[:4] if message | length >= 4 else '' }}`
+
+---
+
+## Combining Blueprints and Condition Logic
+
+These blueprints can be combined with each other and with Home Assistant's built-in features for more advanced workflows. Each blueprint controls a different aspect of the same slot independently.
+
+### Example: Calendar access with usage limit
+
+Give a cleaning crew a code that's only active during scheduled times and expires after a set number of uses:
+
+1. **Calendar Condition** — Create a binary sensor from your cleaning schedule calendar. Assign it as the condition entity for slot 3. The code is only active during scheduled cleaning events.
+2. **Slot Usage Limiter** — Set up a usage counter for slot 3 with a limit of 5 uses and auto-reset on re-enable.
+
+How it works:
+- When a cleaning event starts, the calendar condition turns ON → LCM activates the code on the lock
+- Each time the code is used, the usage limiter decrements the counter
+- If the crew uses the code 5 times, the slot is disabled (even during an active event)
+- When the event ends, the calendar condition turns OFF → LCM clears the code
+- Next event: the slot is re-enabled → counter resets to 5
+
+### Example: Dynamic guest codes from a booking calendar
+
+Combine all three blueprints for a fully automated guest access system:
+
+1. **Calendar Condition** on slot 3 → code only active during the booking
+2. **Calendar PIN Setter** on slot 3 → PIN extracted from the booking description (e.g. "Check-in code: 5678")
+3. **Slot Usage Limiter** on slot 3 → max 10 uses during the stay
+
+### Combining conditions with groups
+
+LCM's condition entity accepts any `binary_sensor`. Use Home Assistant's [Group](https://www.home-assistant.io/integrations/group/) integration to combine multiple conditions into one:
+
+- Create a **group** of binary sensors (e.g. calendar condition + presence sensor)
+- The group turns ON when **all** members are ON (default) or **any** member is ON
+- Assign the group entity as the condition entity for the slot
+
+**Example:** Code active only during a calendar event AND when the home is in "away" mode:
+1. Calendar Condition → `binary_sensor.guest_calendar_active`
+2. Template sensor → `binary_sensor.home_is_away` (based on alarm state)
+3. Group → `binary_sensor.guest_access_conditions` (all must be ON)
+4. Assign the group as the slot's condition entity
+
+### Using templates for custom logic
+
+For logic that doesn't fit neatly into blueprints or groups, create a [Template binary sensor](https://www.home-assistant.io/integrations/template/) and assign it as the condition entity:
+
+```yaml
+template:
+  - binary_sensor:
+      - name: "Slot 3 Active"
+        state: >
+          {{ is_state('calendar.guest_bookings', 'on')
+             and states('input_number.guest_uses') | int > 0
+             and is_state('alarm_control_panel.home', 'armed_away') }}
+```
+
+This gives full Jinja2 flexibility for combining any Home Assistant states into a single condition.

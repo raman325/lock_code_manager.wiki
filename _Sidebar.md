@@ -3,6 +3,9 @@
 **Getting Started**
 - [[Add a UI for lock code management|Add-a-UI-for-lock-code-management]]
 - [[Configuration Structure|Configuration-Structure]]
+- [[Akuvox integration|Akuvox-integration]]
+- [[Matter integration|Matter-integration]]
+- [[Schlage integration|Schlage-integration]]
 - [[Virtual integration|Virtual-integration]]
 
 **Features**

@@ -6,6 +6,9 @@ Welcome to the Lock Code Manager wiki!
 
 - [[Add-a-UI-for-lock-code-management]] - Set up dashboards and cards for managing PINs
 - [[Configuration-Structure]] - YAML configuration format
+- [[Akuvox-integration]] - Use with Akuvox smart locks and intercoms
+- [[Matter-integration]] - Use with Matter-compatible locks
+- [[Schlage-integration]] - Use with Schlage WiFi locks
 - [[Virtual-integration]] - Test with virtual locks before using real ones
 
 ## Features
