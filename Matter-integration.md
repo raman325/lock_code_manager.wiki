@@ -25,14 +25,20 @@ Matter lock PINs are **write-only** — the lock accepts PIN codes but never rev
 | Clear PIN | Yes | Via `matter.clear_lock_credential` service |
 | Read PIN | No | Matter spec does not allow reading back PINs |
 | Push updates | No | Polling every 5 minutes |
-| Code slot events | No | Matter does not push credential change events |
+| Code slot events | Yes | Via DoorLock LockOperation events (keypad PIN usage) |
 
 ## Limitations
 
 - **PINs are write-only**: LCM cannot verify the actual PIN on the lock. The sync indicator assumes the PIN is correct after a successful set.
-- **No push updates**: Changes made at the lock keypad are not detected until the next poll (every 5 minutes).
+- **No push updates for code changes**: Changes made at the lock keypad are not detected until the next poll (every 5 minutes). However, lock/unlock events via keypad ARE detected in real time.
 - **Restart behavior**: On HA restart, all configured PINs are re-set to the lock. This is a one-time operation per restart and ensures the lock has the correct PINs.
 - **PIN changes while masked**: When you change a configured PIN, LCM detects the change and re-sets the new PIN, even though it can't read the old one back.
+
+## Code Slot Events
+
+Matter locks report `LockOperation` events when a PIN is used to lock or unlock. LCM subscribes to these events and fires `pin_used` events for automations. This enables the **Slot Usage Limiter** blueprint for Matter locks.
+
+Note: only PIN credential usage fires events. Other credential types (RFID, fingerprint, etc.) are not currently tracked.
 
 ## Verified Locks
 
