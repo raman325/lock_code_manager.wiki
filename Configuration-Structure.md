@@ -15,11 +15,3 @@ If you decide to use the UI option when configuring Lock Code Manager, the UI wi
 ```
 
 > **Note (v1.0.0+):** The `calendar` key has been renamed to `entity_id` and now supports additional entity types beyond calendars. See [[Using Condition Entities|Using-Condition-Entities]] for details. Existing configurations using `calendar` will be automatically migrated.
-
-## Dashboard Configuration
-
-The LCM dashboard strategy supports additional properties for customizing the UI. The `condition_helpers` property lets you display helper entity controls (such as `input_datetime` pickers) inline within slot cards. See [[Displaying Condition Helper Controls Inline|Using-Condition-Entities#displaying-condition-helper-controls-inline]] for configuration examples at the dashboard, view, and card levels.
-
-| Key | Type | Description |
-|-----|------|-------------|
-| `condition_helpers` | map | Maps config entry IDs (dashboard level) or slot numbers (view/card level) to lists of helper entity IDs to display inline in the slot card. |
