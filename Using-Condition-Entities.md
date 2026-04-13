@@ -121,6 +121,56 @@ If you previously used the `calendar` configuration key, your configuration will
   entity_id: calendar.my_schedule
 ```
 
+## Displaying Condition Helper Controls Inline
+
+When using helper entities (such as `input_datetime`, `input_number`, or `input_boolean`) alongside condition entities, you can display those helper controls directly within the LCM slot card using the `condition_helpers` configuration property. This lets users adjust condition parameters (for example, start/end dates for a date range condition) without navigating away from the LCM dashboard.
+
+### Configuration
+
+The `condition_helpers` property accepts a list of helper entity IDs to display inline for a given slot. It can be set at three levels:
+
+**Dashboard level** — applies across all views and cards:
+
+```yaml
+strategy:
+  type: custom:lock-code-manager
+  condition_helpers:
+    config_entry_id_here:
+      1:
+        - input_datetime.guest_start
+        - input_datetime.guest_end
+```
+
+**View level** — applies to all cards in the view:
+
+```yaml
+strategy:
+  type: custom:lock-code-manager
+  config_entry_id: abc123
+  condition_helpers:
+    1:
+      - input_datetime.guest_start
+      - input_datetime.guest_end
+```
+
+**Card level** — applies to a single slot card:
+
+```yaml
+type: custom:lcm-slot
+config_entry_id: abc123
+slot: 1
+condition_helpers:
+  - input_datetime.guest_start
+  - input_datetime.guest_end
+```
+
+### Example: Date Range with Inline Controls
+
+1. Create `input_datetime.guest_start` and `input_datetime.guest_end` helpers.
+2. Use the [[Date Range Condition blueprint|Blueprints#date-range-condition]] to create a binary sensor from those helpers.
+3. Assign the binary sensor as the condition entity for the slot.
+4. Add `condition_helpers` to your dashboard configuration so users can adjust the start/end dates directly from the slot card.
+
 ## Limitations
 
 - **One condition entity per slot:** Each slot can only have one condition entity. For complex logic, use a template binary sensor to combine multiple conditions.
