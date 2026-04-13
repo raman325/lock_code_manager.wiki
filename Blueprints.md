@@ -80,6 +80,68 @@ Your condition template can use these variables:
 
 ---
 
+## Date Range Condition
+
+[![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Framan325%2Flock_code_manager%2Fblob%2Fmain%2Fblueprints%2Ftemplate%2Flock_code_manager%2Fdate_range_condition.yaml)
+
+**Type:** Template (binary sensor)
+
+Creates a binary sensor that turns ON when the current time is between two `input_datetime` helper entities. Assign the resulting binary sensor as the [[condition entity|Using-Condition-Entities]] for a Lock Code Manager code slot.
+
+### Setup
+
+1. Create two `input_datetime` helpers (Settings → Devices & Services → Helpers) — one for the start date/time and one for the end date/time. Enable both "Date" and "Time" on each helper.
+2. Import this blueprint using the button above.
+3. Configure it with your start and end date/time helpers.
+4. The blueprint creates a binary sensor — assign it as the condition entity for your code slot.
+
+### Inputs
+
+| Input | Description | Default |
+|-------|-------------|---------|
+| **Start date/time** | An `input_datetime` helper that defines when the access window begins. | *(required)* |
+| **End date/time** | An `input_datetime` helper that defines when the access window ends. | *(required)* |
+
+### Example Usage
+
+Give a guest temporary access for a specific date range:
+
+1. Create `input_datetime.guest_start` and `input_datetime.guest_end` helpers.
+2. Set the start to your guest's arrival date/time and end to their departure.
+3. Import this blueprint and select both helpers.
+4. Assign the resulting binary sensor as the condition entity for the guest's slot.
+
+> **Tip:** You can display the `input_datetime` helpers inline in the LCM dashboard using the `condition_helpers` configuration property. See [[Using Condition Entities|Using-Condition-Entities#displaying-condition-helper-controls-inline]] for details.
+
+---
+
+## Condition Linker
+
+[![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Framan325%2Flock_code_manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flock_code_manager%2Fcondition_linker.yaml)
+
+**Type:** Automation (one-shot)
+
+Calls `lock_code_manager.set_slot_condition` to wire a condition entity to a code slot. This provides a UI-friendly way to assign condition entities without editing YAML.
+
+### Setup
+
+1. Import this blueprint using the button above.
+2. Create a new automation from the blueprint and configure it with your LCM config entry, slot number, and the condition entity you want to assign.
+3. Manually run the automation once from the Automations page (three-dot menu → Run).
+4. The condition entity is now assigned to the slot. You can delete the automation afterward or keep it for reference.
+
+### Inputs
+
+| Input | Description | Default |
+|-------|-------------|---------|
+| **Lock Code Manager config entry** | The LCM config entry that manages your lock(s). | *(required)* |
+| **Slot number** | The code slot number to assign the condition entity to (1–9999). | *(required)* |
+| **Condition entity** | The entity to use as the condition. Supports `binary_sensor`, `calendar`, `input_boolean`, `schedule`, and `switch` domains. | *(required)* |
+
+> **Note:** This automation uses a synthetic event trigger that never fires on its own. You must manually run it from the UI.
+
+---
+
 ## Calendar PIN Setter
 
 [![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Framan325%2Flock_code_manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flock_code_manager%2Fcalendar_pin_setter.yaml)
