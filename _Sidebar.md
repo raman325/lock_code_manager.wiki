@@ -28,6 +28,7 @@
 - [[Browser Console Logs|Troubleshooting-Browser-Console-Logs]]
 
 **FAQ**
+- [[PINs in Activity Log|PIN-Codes-Visible-in-Activity-Log]]
 - [[Why is 'x' not supported?|Why-is-'x'-not-supported?-Will-it-be-supported-in-the-future?]]
 - [[Unsupported Integrations|Unsupported-Integrations]]
 
