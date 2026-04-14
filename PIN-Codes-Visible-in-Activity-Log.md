@@ -25,7 +25,3 @@ The device activity log is only accessible to Home Assistant administrators. Non
 There is currently no way to prevent HA from logging entity state changes in the activity log. Removing the device association for code slots would eliminate the per-slot activity view, but would also remove the ability to see all slot-related entities in one place — which is generally more useful than it is harmful.
 
 If Home Assistant adds support for marking entity states as sensitive in the future, LCM will adopt that feature.
-
----
-
-*See [#1022](https://github.com/raman325/lock_code_manager/issues/1022) for the original discussion.*
