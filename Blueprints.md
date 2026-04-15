@@ -267,7 +267,9 @@ Automatically re-locks a lock after it has been unlocked for a configurable amou
 | **Day delay (minutes)** | How long to wait before auto-relocking during the day. | `5` |
 | **Night delay (minutes)** | How long to wait at night (between sunset and sunrise). Set to 0 to use the day delay for both. | `0` |
 
-> **Note:** Uses `mode: restart` — if the lock is unlocked again while the timer is running, the timer resets. If the lock is manually locked before the timer expires, the automation is cancelled.
+> **Note:** Uses `mode: restart` — if the lock is unlocked again while the timer is running, the timer resets. If the lock is locked before the timer expires, the lock command is skipped.
+
+> **Note:** Night detection uses the `sun.sun` entity (Home Assistant Sun integration). If the Sun integration is not enabled, the night delay will never apply.
 
 ---
 
@@ -304,31 +306,30 @@ Automatically locks a lock when a door sensor detects the door has closed while 
 
 **Type:** Automation
 
-Sends a notification when a Lock Code Manager code slot PIN is used on a lock. Works with any Home Assistant notification service (mobile app, email, Slack, etc.) and supports customizable message templates.
+Runs actions when a Lock Code Manager code slot PIN is used on a lock. Use it to send notifications, trigger scripts, or run any HA action. Uses the HA action selector for full flexibility.
 
 ### Setup
 
 1. Import this blueprint using the button above.
 2. Select the code slot event entity to monitor (e.g., "Code slot 1 PIN used").
-3. Enter the notification service name (e.g., `notify.mobile_app_phone`).
-4. Optionally customize the message template and notification title.
+3. Configure the actions to run when the PIN is used (notifications, scripts, etc.).
 
 ### Inputs
 
 | Input | Description | Default |
 |-------|-------------|---------|
 | **Code slot event entity** | The LCM event entity that fires when a PIN is used. | *(required)* |
-| **Notification service** | The HA notification service to use (e.g., `notify.mobile_app_phone`). | *(required)* |
-| **Message template** | Notification message. Available variables: `slot_name`, `slot_num`, `lock_name`, `timestamp`. | See default |
-| **Notification title** | Title for the notification. | `Lock Code Used` |
+| **Actions** | HA actions to run when a PIN is used (notifications, scripts, etc.). | *(required)* |
 
 ### Available Template Variables
 
+Your actions can reference these variables in templates:
+
 | Variable | Description |
 |----------|-------------|
-| `slot_name` | Friendly name of the code slot event entity |
-| `slot_num` | Code slot number (extracted from entity name) |
-| `lock_name` | Friendly name of the lock device |
-| `timestamp` | Time the event occurred (HH:MM:SS) |
+| `slot_name` | User-configured name of the code slot |
+| `slot_num` | Code slot number |
+| `lock_name` | Friendly name of the lock where the PIN was used |
+| `timestamp` | Date and time the event occurred (YYYY-MM-DD HH:MM:SS) |
 
 > **Note:** Requires a lock that supports code slot events (produces `*_code_slot_*_pin_used` events). Uses `mode: queued` with max 10 to handle rapid successive uses.
