@@ -241,3 +241,94 @@ template:
 ```
 
 This gives full Jinja2 flexibility for combining any Home Assistant states into a single condition.
+
+---
+
+## Auto Re-lock
+
+[![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Framan325%2Flock_code_manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flock_code_manager%2Fauto_relock.yaml)
+
+**Type:** Automation
+
+Automatically re-locks a lock after it has been unlocked for a configurable amount of time. Supports separate day and night delays based on the sun entity's state (sunrise/sunset).
+
+### Setup
+
+1. Import this blueprint using the button above.
+2. Select the lock entity to auto-relock.
+3. Set the day delay (in minutes). Default: 5 minutes.
+4. Optionally set a night delay. Set to 0 to use the day delay for both day and night.
+
+### Inputs
+
+| Input | Description | Default |
+|-------|-------------|---------|
+| **Lock** | The lock entity to auto-relock. | *(required)* |
+| **Day delay (minutes)** | How long to wait before auto-relocking during the day. | `5` |
+| **Night delay (minutes)** | How long to wait at night (between sunset and sunrise). Set to 0 to use the day delay for both. | `0` |
+
+> **Note:** Uses `mode: restart` — if the lock is unlocked again while the timer is running, the timer resets. If the lock is manually locked before the timer expires, the automation is cancelled.
+
+---
+
+## Lock on Door Close
+
+[![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Framan325%2Flock_code_manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flock_code_manager%2Fdoor_lock_on_close.yaml)
+
+**Type:** Automation
+
+Automatically locks a lock when a door sensor detects the door has closed while the lock is unlocked. Useful for ensuring the door is always locked when closed.
+
+### Setup
+
+1. Import this blueprint using the button above.
+2. Select the lock entity to control.
+3. Select the door sensor (binary_sensor with door device class).
+4. Optionally set a delay before locking. Default: 5 seconds.
+
+### Inputs
+
+| Input | Description | Default |
+|-------|-------------|---------|
+| **Lock** | The lock entity to control. | *(required)* |
+| **Door sensor** | A binary sensor that detects open/closed state (on = open, off = closed). | *(required)* |
+| **Lock delay (seconds)** | How long to wait after the door closes before locking. Set to 0 to lock immediately. | `5` |
+
+> **Note:** Uses `mode: single` to prevent duplicate lock commands. Only locks if the lock is currently unlocked when the door closes.
+
+---
+
+## Slot Usage Notifier
+
+[![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Framan325%2Flock_code_manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flock_code_manager%2Fslot_usage_notifier.yaml)
+
+**Type:** Automation
+
+Sends a notification when a Lock Code Manager code slot PIN is used on a lock. Works with any Home Assistant notification service (mobile app, email, Slack, etc.) and supports customizable message templates.
+
+### Setup
+
+1. Import this blueprint using the button above.
+2. Select the code slot event entity to monitor (e.g., "Code slot 1 PIN used").
+3. Enter the notification service name (e.g., `notify.mobile_app_phone`).
+4. Optionally customize the message template and notification title.
+
+### Inputs
+
+| Input | Description | Default |
+|-------|-------------|---------|
+| **Code slot event entity** | The LCM event entity that fires when a PIN is used. | *(required)* |
+| **Notification service** | The HA notification service to use (e.g., `notify.mobile_app_phone`). | *(required)* |
+| **Message template** | Notification message. Available variables: `slot_name`, `slot_num`, `lock_name`, `timestamp`. | See default |
+| **Notification title** | Title for the notification. | `Lock Code Used` |
+
+### Available Template Variables
+
+| Variable | Description |
+|----------|-------------|
+| `slot_name` | Friendly name of the code slot event entity |
+| `slot_num` | Code slot number (extracted from entity name) |
+| `lock_name` | Friendly name of the lock device |
+| `timestamp` | Time the event occurred (HH:MM:SS) |
+
+> **Note:** Requires a lock that supports code slot events (produces `*_code_slot_*_pin_used` events). Uses `mode: queued` with max 10 to handle rapid successive uses.
