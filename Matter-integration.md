@@ -21,11 +21,11 @@ Matter lock PINs are **write-only** — the lock accepts PIN codes but never rev
 
 | Operation | Supported | Notes |
 |-----------|-----------|-------|
-| Set PIN | Yes | Via `matter.set_lock_credential` service |
-| Clear PIN | Yes | Via `matter.clear_lock_credential` service |
-| Read PIN | No | Matter spec does not allow reading back PINs |
-| Push updates | Yes | Via DoorLock LockUserChange events (occupancy only, not PIN values) |
-| Code slot events | Yes | Via DoorLock LockOperation events (keypad PIN usage) |
+| Set PIN | ✅ | Via Matter DoorLock cluster commands |
+| Clear PIN | ✅ | Via Matter DoorLock cluster commands |
+| Read PIN | ❌ | Matter spec does not allow reading back PINs |
+| Push updates | ✅ | Via DoorLock LockUserChange events (occupancy only, not PIN values) |
+| Code slot events | ✅ | Via DoorLock LockOperation events (keypad PIN usage) |
 
 ## Limitations
 

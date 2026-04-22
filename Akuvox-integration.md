@@ -17,11 +17,11 @@ Unlike most other providers, Akuvox PINs are **readable** — LCM can read back 
 
 | Operation | Supported | Notes |
 |-----------|-----------|-------|
-| Set PIN | Yes | Via `local_akuvox.modify_user` service |
-| Clear PIN | Yes | Via `local_akuvox.delete_user` service |
-| Read PIN | Yes | PINs are readable from the device |
-| Push updates | No | Polling every 2 minutes |
-| Code slot events | No | Webhook events not yet wired up |
+| Set PIN | ✅ | Via `local_akuvox.modify_user` service |
+| Clear PIN | ✅ | Via `local_akuvox.delete_user` service |
+| Read PIN | ✅ | PINs are readable from the device |
+| Push updates | ❌ | Polling every 2 minutes |
+| Code slot events | ❌ | Webhook events not yet wired up |
 
 ## Limitations
 

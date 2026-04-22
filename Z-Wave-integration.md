@@ -17,11 +17,11 @@ Some Z-Wave locks mask PIN codes (returning `****` instead of the actual value).
 
 | Operation | Supported | Notes |
 |-----------|-----------|-------|
-| Set PIN | Yes | Via Z-Wave JS `set_lock_usercode` service |
-| Clear PIN | Yes | Via Z-Wave JS `clear_lock_usercode` service |
+| Set PIN | ✅ | Via Z-Wave JS `set_lock_usercode` service |
+| Clear PIN | ✅ | Via Z-Wave JS `clear_lock_usercode` service |
 | Read PIN | Varies | Some locks return actual PINs, others mask them |
-| Push updates | Yes | Real-time notifications for code changes and usage |
-| Code slot events | Yes | Reports which code was used to unlock |
+| Push updates | ✅ | Real-time notifications for code changes and usage |
+| Code slot events | ✅ | Reports which code was used to unlock |
 
 ## Features
 

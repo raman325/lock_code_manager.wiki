@@ -18,11 +18,11 @@ PIN codes are **readable** on most Zigbee locks — the lock reports both occupa
 
 | Operation | Supported | Notes |
 |-----------|-----------|-------|
-| Set PIN | Yes | Via MQTT publish to `zigbee2mqtt/<friendly_name>/set` |
-| Clear PIN | Yes | Via MQTT publish to `zigbee2mqtt/<friendly_name>/set` |
+| Set PIN | ✅ | Via MQTT publish to `zigbee2mqtt/<friendly_name>/set` |
+| Clear PIN | ✅ | Via MQTT publish to `zigbee2mqtt/<friendly_name>/set` |
 | Read PIN | Depends | Available when `expose_pin` is enabled in Zigbee2MQTT; otherwise occupancy-only |
-| Push updates | Yes | Via MQTT subscription to `zigbee2mqtt/<friendly_name>` |
-| Code slot events | No | Not yet implemented |
+| Push updates | ✅ | Via MQTT subscription to `zigbee2mqtt/<friendly_name>` |
+| Code slot events | ✅ | Via lock/unlock actions with user identification |
 
 ## Push Updates
 

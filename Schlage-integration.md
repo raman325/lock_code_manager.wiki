@@ -22,11 +22,11 @@ PINs are **write-only** — the Schlage cloud API returns masked codes (`****`).
 
 | Operation | Supported | Notes |
 |-----------|-----------|-------|
-| Set PIN | Yes | Via `schlage.add_code` service |
-| Clear PIN | Yes | Via `schlage.delete_code` service |
-| Read PIN | No | Schlage returns masked codes |
-| Push updates | No | Polling every 5 minutes |
-| Code slot events | No | Schlage does not report which code was used |
+| Set PIN | ✅ | Via `schlage.add_code` service |
+| Clear PIN | ✅ | Via `schlage.delete_code` service |
+| Read PIN | ❌ | Schlage returns masked codes |
+| Push updates | ❌ | Polling every 5 minutes |
+| Code slot events | ❌ | Schlage does not report which code was used |
 
 ## Limitations
 
