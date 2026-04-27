@@ -22,7 +22,7 @@ PIN codes are **readable** on most Zigbee locks — the lock reports both occupa
 | Clear PIN | ✅ | Via MQTT publish to `zigbee2mqtt/<friendly_name>/set` |
 | Read PIN | Depends | Available when `expose_pin` is enabled in Zigbee2MQTT; otherwise occupancy-only |
 | Push updates | ✅ | Via MQTT subscription to `zigbee2mqtt/<friendly_name>` |
-| Code slot events | ✅ | Via lock/unlock actions with user identification |
+| Code slot events | Yes | Via lock/unlock actions with user identification |
 
 ## Push Updates
 
@@ -48,7 +48,7 @@ The base topic (`zigbee2mqtt`) is auto-detected from the device registry. Custom
 ## Limitations
 
 - **Optimistic updates**: After setting a PIN, Lock Code Manager optimistically assumes success. MQTT QoS 0 does not guarantee delivery, so if the message is lost, the actual state may diverge until the next hard refresh (up to 1 hour). This is the same pattern used by other push-based providers.
-- **No code slot events**: Lock/unlock actions with PIN identification are not yet mapped to Lock Code Manager events. `supports_code_slot_events` is `False`.
+- **Code slot events**: Lock/unlock actions with PIN identification are mapped to Lock Code Manager events via MQTT action messages.
 - **`expose_pin` setting**: If `expose_pin` is disabled in Zigbee2MQTT (the default on some lock models), the lock only reports whether a slot is occupied, not the actual PIN value. Lock Code Manager treats unreadable PINs as `UNREADABLE_CODE` and re-sets them on restart to guarantee correctness.
 - **Sequential slot queries**: PIN codes are fetched one slot at a time to avoid overwhelming the Zigbee mesh. This is slower than parallel queries but more reliable.
 - **Timeout handling**: If a slot query times out (10 seconds), the slot is reported as `UNREADABLE_CODE` rather than empty, preventing unnecessary re-programming.

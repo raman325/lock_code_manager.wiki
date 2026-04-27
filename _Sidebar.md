@@ -38,4 +38,5 @@
 - [[Schlage|Schlage-integration]]
 - [[Virtual|Virtual-integration]]
 - [[Z-Wave|Z-Wave-integration]]
+- [[ZHA|ZHA-integration]]
 - [[Zigbee2MQTT|Zigbee2MQTT-integration]]
