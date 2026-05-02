@@ -4,8 +4,13 @@ Welcome to the Lock Code Manager wiki!
 
 ## Getting Started
 
-- [[Add-a-UI-for-lock-code-management]] - Set up dashboards and cards for managing PINs
 - [[Configuration-Structure]] - YAML configuration format
+
+## UI
+
+- [[Add-a-UI-for-lock-code-management]] - Overview and decision guide for the dashboard, strategies, and cards
+- [[UI-Strategies]] - Dashboard, view, and section strategies (let LCM generate UI from your config)
+- [[Custom-Cards]] - Slot card and lock-codes card (compose your own dashboard)
 
 ## Features
 

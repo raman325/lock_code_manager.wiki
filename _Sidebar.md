@@ -1,8 +1,12 @@
 **[[Home]]**
 
 **Getting Started**
-- [[Add a UI for lock code management|Add-a-UI-for-lock-code-management]]
 - [[Configuration Structure|Configuration-Structure]]
+
+**UI**
+- [[Add a UI for lock code management|Add-a-UI-for-lock-code-management]] — overview & decision guide
+- [[UI Strategies|UI-Strategies]]
+- [[Custom Cards|Custom-Cards]]
 
 **Features**
 - [[Services and Actions|Services-and-Actions]]
