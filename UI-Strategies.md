@@ -2,14 +2,18 @@
 
 Strategies are Lovelace generators: you write a small block of YAML, and Home Assistant calls into Lock Code Manager at render time to produce the views, sections, and cards. The strategy reads your LCM config entries directly, so it stays in sync as slots and locks are added or removed without you having to edit the dashboard.
 
-LCM ships **four** strategies, all under the `custom:lock-code-manager*` family:
+LCM ships **four** strategies, all under the `custom:lock-code-manager*` family. They differ in **what scope of your LCM data** they render:
 
-- [Dashboard strategy](#dashboard-strategy) — generates an entire dashboard.
-- [View strategy](#view-strategy) — generates a single view inside a dashboard.
-- [Slot section strategy](#slot-section-strategy) — generates a single slot card inside a `sections`-type view.
-- [Lock section strategy](#lock-section-strategy) — generates a single lock-codes card inside a `sections`-type view.
+| Strategy | Scope | Output |
+|---|---|---|
+| [Dashboard strategy](#dashboard-strategy) | The **entire integration** — every LCM config entry it discovers | A full dashboard: one view per config entry, plus an optional *User Codes* view aggregating every lock |
+| [View strategy](#view-strategy) | A **single config entry** | One view containing slot cards (and optionally lock-codes cards) for that entry |
+| [Slot section strategy](#slot-section-strategy) | A **single slot** in a single config entry | One slot card inside a `sections`-type view |
+| [Lock section strategy](#lock-section-strategy) | A **single lock entity** | One lock-codes card inside a `sections`-type view |
 
-For the user-facing decision guide on which one to pick, see [[Add a UI for lock code management|Add-a-UI-for-lock-code-management]].
+In practical terms: pick the dashboard strategy if you want LCM to own a whole dashboard end-to-end. Pick the view strategy if you have multiple config entries (e.g. one for *House*, one for *Guest cottage*) but only want one of them on a particular dashboard. Pick the section strategies for surgical placement alongside non-LCM cards.
+
+For the user-facing decision guide, see [[Add a UI for lock code management|Add-a-UI-for-lock-code-management]].
 
 ---
 

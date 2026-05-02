@@ -4,13 +4,13 @@ Lock Code Manager ships custom dashboard **strategies** (which generate Lovelace
 
 ## Which approach should I pick?
 
-| You want… | Use… | Documented in |
-|---|---|---|
-| The fastest possible setup — open a dashboard, paste 2 lines, done | Dashboard strategy | [[UI Strategies → Dashboard strategy\|UI-Strategies#dashboard-strategy]] |
-| To add a Lock Code Manager view to a dashboard you already use | View strategy | [[UI Strategies → View strategy\|UI-Strategies#view-strategy]] |
-| To drop one slot or one lock into a `sections`-type view alongside non-LCM cards | Section strategies | [[UI Strategies → Section strategies\|UI-Strategies#section-strategies]] |
-| To fully hand-author a dashboard, picking exactly which cards live where | Custom cards | [[Custom Cards\|Custom-Cards]] |
-| The pre-2.0 entities-card UI | Legacy mode | [[UI Strategies → Legacy mode\|UI-Strategies#legacy-mode]] |
+| You want… | Use… | Scope | Documented in |
+|---|---|---|---|
+| A whole dashboard auto-built from every LCM config entry — paste 2 lines, done | Dashboard strategy | Entire integration (all config entries) | [[UI Strategies → Dashboard strategy\|UI-Strategies#dashboard-strategy]] |
+| To add a single LCM view to a dashboard you already maintain | View strategy | One config entry | [[UI Strategies → View strategy\|UI-Strategies#view-strategy]] |
+| To drop one slot or one lock into a `sections`-type view alongside non-LCM cards | Section strategies | One slot or one lock | [[UI Strategies → Section strategies\|UI-Strategies#section-strategies]] |
+| To fully hand-author a dashboard, picking exactly which cards live where | Custom cards | Per card | [[Custom Cards\|Custom-Cards]] |
+| The pre-2.0 entities-card UI | Legacy mode | Any of the above | [[UI Strategies → Legacy mode\|UI-Strategies#legacy-mode]] |
 
 > Strategies and custom cards aren't mutually exclusive — a strategy ultimately just emits the same custom cards documented under [[Custom Cards|Custom-Cards]]. You can mix-and-match.
 
