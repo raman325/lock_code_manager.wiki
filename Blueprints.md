@@ -27,7 +27,7 @@ Decrements an `input_number` helper each time a code slot PIN is used. When the 
 | **Uses counter** | An `input_number` helper that tracks remaining uses. | *(required)* |
 | **Initial uses on re-enable** | When > 0, the counter resets to this value each time the slot is re-enabled. Set to 0 to disable auto-reset. | `0` |
 
-> **Note:** This blueprint replaces the built-in [[Number of Uses|Using-"Number-of-Uses"]] feature with an `input_number`-based approach. It provides external visibility into the remaining count and allows programmatic reset via automations or the UI.
+> **Note:** This blueprint replaces the built-in *Number of Uses* feature (removed in 2.0) with an `input_number`-based approach. It provides external visibility into the remaining count and allows programmatic reset via automations or the UI.
 
 ---
 

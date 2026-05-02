@@ -1,3 +1,0 @@
-> **Deprecated:** The built-in Number of Uses feature is deprecated. Use the [[Slot Usage Limiter blueprint|Blueprints#slot-usage-limiter]] instead, which provides the same functionality with added features like notifications and unlimited mode. A repair issue will guide you through the migration.
-
-When "Number of Uses" is enabled for a slot, you can specify the number of times a PIN can be used to unlock a lock before the PIN is disabled. Note that the "Number of Uses" feature will only work if the lock(s) you are integrating with support tracking which PIN is used to unlock the door.

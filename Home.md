@@ -9,11 +9,11 @@ Welcome to the Lock Code Manager wiki!
 
 ## Features
 
+- [[Services-and-Actions]] - All registered actions: set/clear PINs, manage condition entities, generate random PINs
 - [[Blueprints]] - Usage limiting, calendar-driven PINs, and more
 - [[Tracking-lock-state-change-events]] - Listen for lock events in automations
 - [[Using-Condition-Entities]] - Control PIN access with calendars, schedules, and more
 - [[Unsupported-Condition-Entity-Integrations]] - Condition entities that don't work with LCM
-- [[Using-"Number-of-Uses"]] - Limit how many times a PIN can be used *(deprecated)*
 - [[Notifications]] - Set up notifications for lock events
 
 ## Advanced
@@ -46,6 +46,8 @@ Welcome to the Lock Code Manager wiki!
 - [[Schlage-integration]] - Schlage WiFi locks
 - [[Virtual-integration]] - Virtual locks for testing
 - [[Z-Wave-integration]] - Z-Wave locks
+- [[ZHA-integration]] - Zigbee Home Automation locks
+- [[Zigbee2MQTT-integration]] - Zigbee2MQTT (MQTT-bridged) locks
 
 ---
 
