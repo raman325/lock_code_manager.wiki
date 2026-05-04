@@ -18,6 +18,18 @@ Lock Code Manager ships custom dashboard **strategies** (which generate Lovelace
 
 This generates a dashboard with one view per LCM config entry, plus a "User Codes" view that shows every code on every managed lock.
 
+### Home Assistant 2026.5 and newer
+
+1. Go to **Settings → Dashboards → Add Dashboard**.
+2. Pick **Lock Code Manager** from the strategy list.
+3. Choose a name (e.g. *Lock Codes*) and an icon, and save.
+
+That's it — every config entry is auto-discovered.
+
+### Home Assistant 2026.4 and older (or to customize options)
+
+The strategy picker only ships with HA 2026.5+, and even on newer HA the picker creates a dashboard with default options. If you need to set strategy options (collapsed sections, code-display mode, which sub-views to render, condition helper entities, etc.) you'll want the YAML path:
+
 1. Go to **Settings → Dashboards → Add Dashboard**.
 2. Choose a name (e.g. *Lock Codes*) and an icon.
 3. Open the dashboard and click the pencil icon to edit.
@@ -29,7 +41,7 @@ This generates a dashboard with one view per LCM config entry, plus a "User Code
      type: custom:lock-code-manager
    ```
 
-That's it — every config entry is auto-discovered. To customize what appears (collapsed sections, code-display mode, which sub-views to render, condition helper entities, etc.), see [[UI Strategies → Dashboard strategy options|UI-Strategies#dashboard-strategy-options]].
+For the full options list, see [[UI Strategies → Dashboard strategy options|UI-Strategies#dashboard-strategy-options]].
 
 ## Example
 

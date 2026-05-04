@@ -31,6 +31,8 @@ strategy:
   type: custom:lock-code-manager
 ```
 
+> **HA 2026.5+:** the dashboard strategy registers itself with Home Assistant's dashboard picker, so you can also add it from **Settings → Dashboards → Add Dashboard** by selecting **Lock Code Manager** from the strategy list. That picker uses default options — drop into the Raw configuration editor with the YAML above to customize them. See [[Add a UI for lock code management|Add-a-UI-for-lock-code-management#quick-start-dashboard-strategy]].
+
 ### Dashboard strategy options
 
 | Option | Type | Default | Description |
