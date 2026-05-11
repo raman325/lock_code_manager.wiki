@@ -5,23 +5,27 @@ to Lock Code Manager. The two integrations cover the same problem space —
 keymaster's per-slot features all have an LCM equivalent — but the modelling
 differs in a few places, so this page walks through the swap step by step.
 
-## Before you start: PINs already on the lock
+## Before you start: a few things to know
 
-When you remove a slot from keymaster (or remove the keymaster integration
-entirely), keymaster stops *managing* the slot but does **not** clear the
-PIN from the physical lock. Codes you previously set through keymaster will
-remain active on the lock until something clears them.
+**Migrate one lock at a time.** Keymaster and LCM both actively sync
+slots against the lock and run drift detection, so if both have a
+config entry pointing at the same lock they'll fight each other. The
+steps below have you remove the keymaster entry for a lock *before*
+adding an LCM entry for it. You can keep keymaster installed for any
+other locks you haven't migrated yet — only the per-lock entries need
+to swap.
 
-You have two easy paths:
+**Keymaster leaves PINs on the lock.** When you remove a slot from
+keymaster (or remove the keymaster entry for a lock), keymaster stops
+managing the slot but does not clear the PIN from the physical lock.
+That gives you two easy paths once the keymaster entry is gone:
 
-- **Reuse the slots.** Configure LCM with the same slot numbers and PINs.
-  LCM will re-sync those slots and pick up where keymaster left off — no
-  cleanup needed.
-- **Start fresh.** Clear the codes from the lock first (via the
-  [`lock_code_manager.clear_usercode`](https://github.com/raman325/lock_code_manager/wiki/Services-and-Actions#clear_usercode)
-  service after LCM is installed, your lock integration's own
-  clear-code service, or the lock's keypad), then configure LCM however
-  you want.
+- **Reuse the slots.** Configure LCM with the same slot numbers and
+  PINs. LCM will re-sync those slots and pick up where keymaster left
+  off — no cleanup needed.
+- **Start fresh.** Clear the codes from the lock (via your lock
+  integration's clear-code service or the lock's keypad), then
+  configure LCM however you want.
 
 Either way works — pick whichever fits how you want your slots laid out
 going forward.
@@ -52,7 +56,11 @@ going forward.
 
 ## Step-by-step migration
 
-### 1. Inventory your keymaster setup
+Do this once per lock (or once per parent/child group, since those become
+one LCM entry). You can leave keymaster in place for any locks you
+haven't reached yet.
+
+### 1. Inventory the keymaster slots on this lock
 
 For each enabled slot, note:
 
@@ -61,46 +69,56 @@ For each enabled slot, note:
 - PIN
 - Any access restrictions: date range, day-of-week + time window, use-count limit
 - Whether `notifications` was on
-- Which lock(s) the slot applied to
 
-You'll re-create these in LCM. A screenshot of the keymaster dashboard per
-lock is usually enough.
+A screenshot of the keymaster dashboard for the lock is usually enough.
+If the lock is part of a parent/child group, capture all of them — they
+share slot definitions and become a single LCM entry.
 
-### 2. (Optional) Clear stale PINs from your lock
+### 2. Delete the keymaster config entry for this lock
 
-Skip this if you plan to reuse the same slot numbers in LCM (the new entry
-will overwrite them on first sync). Otherwise, use your lock integration's
-clear-code service (e.g. `zwave_js.clear_lock_usercode` for Z-Wave) or the
-lock's keypad to wipe codes keymaster previously set.
+**Settings → Devices & Services → Keymaster → ⋯ → Delete** for the lock
+you're migrating. (For a parent/child group, delete each entry.)
 
-### 3. Install Lock Code Manager
+This is what frees the lock so LCM can take over. Keymaster won't clear
+the codes on the lock — they stay set — but its drift-detection coordinator
+stops, which is the only way to avoid a tug-of-war once LCM starts
+syncing.
+
+### 3. (Optional) Clear stale PINs from the lock
+
+Skip this if you plan to reuse the same slot numbers in LCM — LCM will
+re-sync them on first run. Otherwise, use your lock integration's
+clear-code service (e.g. `zwave_js.clear_lock_usercode` for Z-Wave) or
+the lock's keypad to wipe the codes keymaster previously set.
+
+### 4. Install Lock Code Manager (first lock only)
 
 Follow the install section in the [README](https://github.com/raman325/lock_code_manager#installation) —
 HACS, restart, then **Settings → Devices & Services → Add Integration →
-Lock Code Manager**.
+Lock Code Manager**. Skip this step on subsequent locks.
 
-### 4. Add an LCM entry
+### 5. Add an LCM entry for the lock
 
-For each lock (or group of locks managed by the same parent/child setup in
-keymaster), add a config entry:
+In **Add Integration → Lock Code Manager**:
 
-- Pick the lock entity (or entities — LCM accepts multiple)
-- Set the slot range you want to manage. Slot numbers don't need to match
-  keymaster's; LCM lets you start at any slot the lock supports.
+- Pick the lock entity (or entities — LCM accepts multiple).
+- Set the slot range you want to manage. Slot numbers don't need to
+  match keymaster's; LCM lets you start at any slot the lock supports.
 
 If keymaster used parent/child locks to broadcast one PIN to several
 locks, configure those locks in a single LCM entry instead of separate
 entries — LCM will sync each slot across all listed locks automatically.
 There's no primary/secondary distinction in LCM: every lock in the entry
-is treated as a peer and sees the same slot definitions, so the order you
-list them doesn't matter.
+is treated as a peer and sees the same slot definitions, so the order
+you list them doesn't matter.
 
-### 5. Configure each slot
+### 6. Configure each slot
 
-In the LCM entry's options, fill in `name` and `pin` for each slot you're
-bringing over and toggle `enabled` on. That handles the always-on slots.
+In the LCM entry's options, fill in `name` and `pin` for each slot
+you're bringing over and toggle `enabled` on. That handles the
+always-on slots.
 
-### 6. Re-create access restrictions
+### 7. Re-create access restrictions
 
 For each slot that had keymaster restrictions, set up the matching LCM
 construct:
@@ -122,50 +140,49 @@ construct:
 - **Per-slot notifications**: import the [Slot Usage Notifier][bp-notifier]
   blueprint and target it at the slot's event entity.
 
-For attaching condition entities through the UI rather than YAML, see the
-[Condition Linker](https://github.com/raman325/lock_code_manager/wiki/Blueprints#condition-linker)
+For attaching condition entities through the UI rather than YAML, see
+the [Condition Linker](https://github.com/raman325/lock_code_manager/wiki/Blueprints#condition-linker)
 blueprint.
 
-### 7. Re-create autolock (if you used it)
+### 8. Re-create autolock (if you used it)
 
 Keymaster's per-lock autolock with day/night minimums maps to the
 [Auto Re-lock][bp-autolock] blueprint — one automation per lock, with
 optional separate delays for daytime vs. nighttime.
 
-### 8. Set up the dashboard
+### 9. Set up the dashboard
 
 Keymaster auto-generated a Lovelace dashboard per lock. LCM doesn't
-generate one automatically, but ships strategies that do the same job in
-a more composable way. See [UI Strategies][ui-strategies] for the
+generate one automatically, but ships strategies that do the same job
+in a more composable way. See [UI Strategies][ui-strategies] for the
 options (one-click dashboard, view strategy, or section strategy), and
 [Custom Cards](https://github.com/raman325/lock_code_manager/wiki/Custom-Cards)
 if you want to compose your own layout from LCM's building blocks.
-
-### 9. Remove keymaster
-
-Once the LCM slots are configured and you've verified the lock is
-responding to them (try toggling `enabled` and watching the PIN appear /
-disappear on the lock), remove the keymaster integration:
-
-1. **Settings → Devices & Services → Keymaster → ⋯ → Delete** for each
-   keymaster entry.
-2. (Optional) Uninstall keymaster from HACS.
-
-If you skipped step 2 and the LCM slot numbers don't fully overlap with
-keymaster's, any non-overlapping slots will still have their old PINs on
-the lock. Clear them now using the same approach as step 2, or just bring
-those slot numbers into LCM and toggle `enabled` off — LCM will clear them
-on the next sync.
 
 ### 10. Verify
 
 For each slot:
 
-- Toggle `enabled` off and on — confirm the PIN is removed and re-set on
-  the lock (watch the slot card or the lock integration's logs).
+- Toggle `enabled` off and on — confirm the PIN is removed and re-set
+  on the lock (watch the slot card or the lock integration's logs).
 - For slots with condition entities, force the condition off (e.g.
   end-time a `schedule`, expire a date range) and confirm the slot
   reports inactive and the PIN is cleared from the lock.
+
+Repeat steps 1–3 and 5–10 for the next lock. Once every keymaster entry
+is gone you can uninstall keymaster from HACS, but there's no rush —
+it's harmless once it has no entries.
+
+### Cleaning up non-overlapping slots
+
+If you mapped a keymaster slot range onto a different LCM slot range
+(say keymaster managed 1–10 and you configured LCM for 11–20), the
+original 1–10 slots still have their old PINs on the lock. Either:
+
+- Clear them using your lock integration's clear-code service or the
+  lock's keypad, or
+- Add slots 1–10 to LCM and leave `enabled` off — LCM will clear them
+  on the next sync.
 
 ## Provider notes
 
