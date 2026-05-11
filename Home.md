@@ -5,6 +5,7 @@ Welcome to the Lock Code Manager wiki!
 ## Getting Started
 
 - [[Configuration-Structure]] - YAML configuration format
+- [[Migrating-from-keymaster]] - Step-by-step guide for switching from keymaster to LCM
 
 ## UI
 

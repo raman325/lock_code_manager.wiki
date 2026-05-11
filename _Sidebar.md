@@ -2,6 +2,7 @@
 
 **Getting Started**
 - [[Configuration Structure|Configuration-Structure]]
+- [[Migrating from keymaster|Migrating-from-keymaster]]
 
 **UI**
 - [[Add a UI for lock code management|Add-a-UI-for-lock-code-management]] — overview & decision guide
