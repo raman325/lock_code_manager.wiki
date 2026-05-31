@@ -35,7 +35,7 @@ Either `config_entry_id` *or* `config_entry_title` is required — not both.
 | `code_display` | `masked` \| `unmasked` \| `masked_with_reveal` | `masked_with_reveal` | How code values render in the *Lock status* section. See [Code display modes](#code-display-modes). |
 | `show_conditions` | bool | `true` | Show the *Conditions* section. |
 | `show_lock_status` | bool | `true` | Show the *Lock status* section. |
-| `show_code_sensors` | bool | `true` | Show the on-lock code sensor inside *Lock status*. |
+| `show_code_sensors` | bool | `true` | *Deprecated.* No longer rendered by the slot card; the hero PIN at the top of the card already displays the synced code with a show/hide toggle. Still accepted for backward compatibility so existing dashboards continue to validate. |
 | `show_lock_sync` | bool | `true` | Show per-lock sync state inside *Lock status*. |
 | `show_lock_count` | bool | `true` | Show the lock-count badge in the card header. |
 | `collapsed_sections` | array of `condition` \| `conditions` \| `lock_status` | `[]` | Sections that start collapsed. (Both `condition` and `conditions` are accepted.) |

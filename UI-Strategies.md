@@ -41,7 +41,7 @@ strategy:
 | `use_slot_cards` | bool | `true` | Use the modern slot card. Set `false` for the pre-2.0 entities-card layout (see [Legacy mode](#legacy-mode)). |
 | `show_conditions` | bool | `true` | Show the *Conditions* section in slot cards. |
 | `show_lock_status` | bool | `true` | Show the *Lock status* section in slot cards. |
-| `show_code_sensors` | bool | `true` | Within *Lock status*, show the actual on-lock code sensor. |
+| `show_code_sensors` | bool | `true` | Includes per-lock code sensors in the generated dashboard. In the modern slot-card layout this is a no-op (the slot card no longer renders per-lock codes); still consumed by the legacy `use_slot_cards: false` entities-card layout. Accepted for backward compatibility either way. |
 | `show_lock_sync` | bool | `true` | Within *Lock status*, show per-lock sync state (in-sync, out-of-sync, syncing, suspended). |
 | `collapsed_sections` | array of `condition` \| `conditions` \| `lock_status` | `[]` | Sections that start collapsed in slot cards. (Both `condition` and `conditions` are accepted for the conditions section.) |
 | `show_per_configuration_lock_cards` | bool | `true` | Append lock-codes cards to each per-config-entry view. |
@@ -103,7 +103,7 @@ Either `config_entry_id` *or* `config_entry_title` is required — not both.
 | `use_slot_cards` | bool | `true` | Use the modern slot card vs. legacy entities cards. |
 | `show_conditions` | bool | `true` | Show the *Conditions* section in slot cards. |
 | `show_lock_status` | bool | `true` | Show the *Lock status* section in slot cards. |
-| `show_code_sensors` | bool | `true` | Show the on-lock code sensor inside *Lock status*. |
+| `show_code_sensors` | bool | `true` | No-op in the modern slot-card layout; consumed by the legacy `use_slot_cards: false` entities-card layout. Accepted for backward compatibility. |
 | `show_lock_sync` | bool | `true` | Show per-lock sync state inside *Lock status*. |
 | `collapsed_sections` | array of `condition` \| `conditions` \| `lock_status` | `[]` | Sections that start collapsed. |
 | `show_lock_cards` | bool | `true` | Append lock-codes cards below the slot cards. |
@@ -138,7 +138,7 @@ Renders a single slot card.
 | `use_slot_cards` | bool | `true` | Use the modern slot card vs. legacy entities card. |
 | `show_conditions` | bool | `true` | Show the *Conditions* section. |
 | `show_lock_status` | bool | `true` | Show the *Lock status* section. |
-| `show_code_sensors` | bool | `true` | Show the on-lock code sensor inside *Lock status*. |
+| `show_code_sensors` | bool | `true` | *Deprecated.* No longer rendered by the slot card; accepted for backward compatibility. |
 | `show_lock_sync` | bool | `true` | Show per-lock sync state inside *Lock status*. |
 | `show_lock_count` | bool | `true` | Show the lock-count badge in the card header. |
 | `collapsed_sections` | array of `condition` \| `conditions` \| `lock_status` | `[]` | Sections that start collapsed. |
