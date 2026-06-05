@@ -1,6 +1,6 @@
 # Services and Actions
 
-Lock Code Manager registers six services (now called **actions** in modern Home Assistant). Five act on a lock or a config entry directly; one is a pure helper that returns a generated PIN.
+Lock Code Manager registers seven services (now called **actions** in modern Home Assistant). Five act on a lock or a config entry directly; two are pure helpers that return data (a generated PIN, a deobfuscated log).
 
 | Action | What it does |
 |---|---|
@@ -10,6 +10,7 @@ Lock Code Manager registers six services (now called **actions** in modern Home 
 | [`lock_code_manager.clear_slot_condition`](#clear_slot_condition) | Remove the condition entity from a slot. |
 | [`lock_code_manager.hard_refresh_usercodes`](#hard_refresh_usercodes) | Re-query the lock for all stored PINs (provider-dependent). |
 | [`lock_code_manager.generate_pin`](#generate_pin) | Return a cryptographically random PIN that passes safety filtering. |
+| [`lock_code_manager.deobfuscate_log`](#deobfuscate_log) | Reverse `pin#xxxxxxxx` tokens in pasted log text back to plaintext PINs for local debugging. |
 
 > **Tip:** All actions are also exposed in the UI's *Developer Tools → Actions* tab with full schema validation and help text.
 
@@ -171,6 +172,60 @@ action:
     data:
       value: "{{ new_pin.pin }}"
 ```
+
+---
+
+## deobfuscate_log
+
+Reverse the masked PIN tokens that LCM writes to logs.
+
+LCM never logs raw PINs — instead it logs `pin#xxxxxxxx` tokens via `mask_pin()`, a deterministic CRC32 over the HA instance ID, slot number, and PIN. That's enough to share logs without leaking PINs, but it also means *you* can't quickly tell which slot a given log line refers to. This action takes pasted log text and substitutes any token that resolves to a currently-configured PIN.
+
+> **⚠️ The response contains plaintext PINs.** Don't paste it into public issues, forums, GitHub gists, or shared channels. The wrapped output starts with a `=== BEGIN DEOBFUSCATED — DO NOT SHARE ===` sentinel as a reminder.
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `text` | yes | string (multiline) | The log text to deobfuscate. Paste raw log lines or a full log file. |
+
+**Returns** (via `response_variable`):
+
+```yaml
+deobfuscated_text: |-
+  === BEGIN DEOBFUSCATED — DO NOT SHARE ===
+  ...the input text with pin#xxxxxxxx tokens replaced by their plaintext PINs...
+  === END DEOBFUSCATED ===
+summary:
+  total: 4            # total pin#xxxxxxxx occurrences in the input
+  matched: 3          # how many were replaced
+  unmatched_tokens:   # distinct tokens that didn't resolve
+    - pin#deadbeef
+```
+
+**What gets replaced:**
+- Tokens for PINs currently configured in any **loaded** LCM config entry.
+- The lookup uses the same `(instance_id, slot_num, pin)` salt as the masker, so logs from a different HA instance or a PIN that has since been rotated will not resolve.
+
+**What doesn't:**
+- Unmatched tokens are left **verbatim** in the output so the rest of the log stays comparable to the input — useful when only some PINs have been rotated since the log was written. They are listed in `summary.unmatched_tokens` so you can see what didn't resolve without re-scanning the text.
+
+**Example — deobfuscate a snippet pasted into a script:**
+
+```yaml
+action: lock_code_manager.deobfuscate_log
+data:
+  text: |
+    2026-06-04 11:32:36 WARNING (MainThread) [custom_components.lock_code_manager.providers] Setting usercode on lock.front_door slot 1 (pin=pin#5183eb6b, source=sync)
+response_variable: result
+```
+
+```yaml
+# In result.deobfuscated_text:
+=== BEGIN DEOBFUSCATED — DO NOT SHARE ===
+2026-06-04 11:32:36 WARNING (MainThread) [custom_components.lock_code_manager.providers] Setting usercode on lock.front_door slot 1 (pin=1234, source=sync)
+=== END DEOBFUSCATED ===
+```
+
+**Security note:** `mask_pin()` uses CRC32, not a cryptographic hash. Someone with the salt format (which is in this codebase) can already brute-force a 4–8 digit PIN against a single token in milliseconds. This service does not weaken the masking — it only provides a convenient inverse for the legitimate user. Treat masked logs as *redaction for casual sharing*, not as security.
 
 ---
 
