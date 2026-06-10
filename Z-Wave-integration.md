@@ -8,6 +8,22 @@ Z-Wave locks store PIN codes in numbered user code slots. Lock Code Manager read
 
 Some Z-Wave locks mask PIN codes (returning `****` instead of the actual value). Lock Code Manager handles this transparently — masked codes are treated as "occupied but unreadable" and the configured PIN is shown in the sensor display.
 
+### User Credential CC vs User Code CC
+
+Z-Wave locks expose codes through one of two command classes:
+
+- **User Code CC (UC)** — the older slot-only model: a slot holds a PIN with no user concept. LCM addresses these by slot number directly. No on-lock identity tag is needed (there is no name field).
+- **User Credential CC (U3C)** — the newer Z-Wave Plus v2 model: each PIN belongs to a named user. As of LCM 4.0.0, LCM tags its own U3C users with `lcm:<slot>:<friendly name>` in the user-name field — so a slot-3 user named "Alice" appears on the lock as `lcm:3:Alice`. This lets LCM coexist with other controllers managing their own users on the same lock.
+
+For U3C locks, two consequences worth knowing:
+
+- **Lock-side `user_id` is no longer pinned to the LCM slot**. Previously LCM created users at `user_id == slot`; now Z-Wave auto-allocates a free `user_id` and LCM discovers the user by walking the lock's user list for the tag. You may see the on-lock user_id differ from the LCM slot, which is expected.
+- **Existing installs migrate seamlessly**. On the first write to a slot after upgrade, LCM scans for an untagged user at the old `user_id == slot` position; if found, it adopts that user (preserving its credentials) and rewrites its name to the new tagged form. No PIN re-entry needed.
+
+UC locks are unchanged by this — they have no user name field to tag.
+
+LCM uses the Z-Wave JS unified `access_control` API (introduced in node-zwave-js 15.23.4+) for both command classes; the same Python code path serves UC and U3C locks.
+
 ## Requirements
 
 - The [Z-Wave JS](https://www.home-assistant.io/integrations/zwave_js/) integration configured in Home Assistant
