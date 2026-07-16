@@ -2,6 +2,7 @@
 
 **Getting Started**
 - [[Configuration Structure|Configuration-Structure]]
+- [[Adding and Removing Locks|Adding-and-Removing-Locks]]
 - [[Migrating from keymaster|Migrating-from-keymaster]]
 
 **UI**
