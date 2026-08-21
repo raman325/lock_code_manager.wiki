@@ -36,6 +36,7 @@
 - [[Browser Console Logs|Troubleshooting-Browser-Console-Logs]]
 
 **FAQ**
+- [[Rekeying your locks|Tutorial-‐-Instructions,-How-to-get-your-Keys-Matched-for-Smart-Locks,-What-do-know.]]
 - [[PINs in Activity Log|PIN-Codes-Visible-in-Activity-Log]]
 - [[Why is 'x' not supported?|Why-is-'x'-not-supported?-Will-it-be-supported-in-the-future?]]
 - [[Unsupported Integrations|Unsupported-Integrations]]
