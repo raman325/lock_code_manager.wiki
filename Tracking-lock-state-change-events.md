@@ -16,7 +16,16 @@ extra_data: ...  # If the event was triggered from a state change, the state obj
 
 # Slot Event Entities
 
-Each code slot has an associated **event entity** (e.g., `event.lock_code_manager_code_slot_1`) that tracks when the PIN is used.
+Each user has an associated **event entity** that fires when their credential is used.
+
+> **Renamed in 5.0.** The entity is named after the user rather than a slot
+> number, and its key changed from `pin_used` to `credential_used` — it
+> reports a *credential* being used, ahead of credential types beyond PINs.
+> An entity that was `event.all_locks_code_slot_1` is now
+> `event.all_locks_raman_credential_used`, named "Credential used".
+>
+> The upgrade lists every rename in a notification. The examples below use the
+> pre-5.0 IDs; substitute your own. See [[Upgrading to 5.0|Upgrading-to-5.0]].
 
 ## Event Types (v1.0.0+)
 

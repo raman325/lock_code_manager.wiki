@@ -1,17 +1,27 @@
 # Custom Cards
 
-Lock Code Manager registers two custom Lovelace cards. They're the building blocks the [[UI Strategies|UI-Strategies]] generate, but you can also place them yourself anywhere in a hand-built dashboard.
+Lock Code Manager registers three custom Lovelace cards. They're the building blocks the [[UI Strategies|UI-Strategies]] generate, but you can also place them yourself anywhere in a hand-built dashboard.
 
-- [Slot card](#slot-card-customlcm-slot) — one slot, with inline editing.
+- [User card](#user-card-customlcm-user) — one user, with inline editing.
+- [Add user card](#add-user-card-customlcm-add-user) — a button that adds one.
 - [Lock codes card](#lock-codes-card-customlcm-lock-codes) — every slot on one lock, with status badges.
 
-Both cards have **visual editors** in the dashboard UI, so you can configure them by clicking *Edit dashboard → Add card → Custom: Lock Code Manager Slot Card / Lock Codes Card* without writing YAML. The tables below document every option for users editing in YAML or building strategies.
+The user card and the lock codes card have **visual editors** in the dashboard UI, so you can configure them by clicking *Edit dashboard → Add card → Custom: LCM User Card / Lock Codes Card* without writing YAML. The tables below document every option for users editing in YAML or building strategies.
 
 ---
 
-## Slot card (`custom:lcm-slot`)
+## User card (`custom:lcm-user`)
 
-Displays a single LCM-managed code slot with inline editing of name/PIN/enabled state, real-time updates over WebSocket, and collapsible *Conditions* and *Lock status* sections.
+Displays a single Lock Code Manager user with inline editing of name/PIN/enabled state, real-time updates over WebSocket, and collapsible *Conditions* and *Lock status* sections.
+
+> **Renamed in 5.0.** This card was `custom:lcm-slot`, and that name still
+> works — it is the same card, and it logs a deprecation warning. It will be
+> removed in a future release, so change `type: custom:lcm-slot` to
+> `type: custom:lcm-user` in any dashboard you wrote by hand. Generated
+> dashboards update themselves.
+>
+> The card no longer shows a slot number anywhere. See
+> [[Upgrading to 5.0|Upgrading-to-5.0]].
 
 ### Features
 
@@ -21,17 +31,20 @@ Displays a single LCM-managed code slot with inline editing of name/PIN/enabled 
 - *Conditions* section showing the configured condition entity (calendar, schedule, binary_sensor, etc.) with a *Wire condition entity* dialog for adding one inline.
 - Optional **condition helper** entities (toggles, schedules, etc.) surfaced under the condition entity for quick access from the dashboard.
 - *Lock status* section showing per-lock sync state and (optionally) the actual code currently on each lock.
-- Lock-count badge in the header showing how many locks the slot is configured on.
+- Lock-count badge showing how many locks the user is configured on.
+- **Remove user**, with a confirmation naming them. The confirmation exposes whether to clear their code from the locks, because the two answers are different intents: revoke the credential, or hand it over and stop managing it. It defaults to clearing.
 
 ### Configuration
 
-Either `config_entry_id` *or* `config_entry_title` is required — not both.
+Either `config_entry_id` *or* `config_entry_title` is required — not both. Identify the user with `user_entity_id`, `name`, or (deprecated) `slot`.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `config_entry_id` | string | — | LCM config entry ID. Use this for stability across renames. |
 | `config_entry_title` | string | — | LCM config entry title. Convenient for hand-edited YAML. |
-| `slot` | int | — *(required)* | Slot number to display. |
+| `user_entity_id` | string | — | An entity belonging to the user to display. The steadiest way to address one: it survives renames, which a name does not. This is what generated dashboards use. |
+| `name` | string | — | The user to display, matched ignoring case and punctuation. Convenient to write by hand. |
+| `slot` | int | — | *Deprecated.* The slot number the user holds. Still accepted so existing dashboards keep working; prefer `user_entity_id` or `name`. |
 | `code_display` | `masked` \| `unmasked` \| `masked_with_reveal` | `masked_with_reveal` | How code values render in the *Lock status* section. See [Code display modes](#code-display-modes). |
 | `show_conditions` | bool | `true` | Show the *Conditions* section. |
 | `show_lock_status` | bool | `true` | Show the *Lock status* section. |
@@ -44,15 +57,48 @@ Either `config_entry_id` *or* `config_entry_title` is required — not both.
 ### Example
 
 ```yaml
-type: custom:lcm-slot
+type: custom:lcm-user
 config_entry_id: 01HZK9X4GR3PQ8YFAB6V0CZ7TM
-slot: 1
+name: Raman
 code_display: masked_with_reveal
 collapsed_sections:
   - lock_status
 condition_helpers:
   - input_boolean.guest_arrived
   - schedule.guest_quiet_hours
+```
+
+---
+
+## Add user card (`custom:lcm-add-user`)
+
+*New in 5.0.* A button that opens a dialog for adding a user to a config entry, so an entry can be managed entirely from the dashboard. Generated dashboards place one between the users and the locks.
+
+### Features
+
+- Name, and an optional PIN with a show/hide toggle.
+- **Generate PIN**, with a length between 4 and 12 digits. This calls [`generate_pin`](Services-and-Actions#generate_pin) rather than inventing one locally, so the same safety filtering applies, and it reveals the result — a code you cannot read is one you cannot pass on.
+- An optional condition entity, if Home Assistant has made its entity picker available to the dashboard. When it has not, the field is left out rather than replaced by a free-text entity ID, and you can set the condition from the user card afterwards.
+- An enabled toggle.
+
+Submitting calls [`add_user`](Services-and-Actions#add_user) and reloads the page, because the view is strategy-generated and the new user has no card until the strategy runs again.
+
+The card decides nothing beyond those fields — the integration picks the slot number. Capacity and allocation rules live in one place, and a second copy in the frontend would drift.
+
+### Configuration
+
+Either `config_entry_id` *or* `config_entry_title` is required — not both.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `config_entry_id` | string | — | LCM config entry ID. Use this for stability across renames. |
+| `config_entry_title` | string | — | LCM config entry title. Convenient for hand-edited YAML. |
+
+### Example
+
+```yaml
+type: custom:lcm-add-user
+config_entry_id: 01HZK9X4GR3PQ8YFAB6V0CZ7TM
 ```
 
 ---

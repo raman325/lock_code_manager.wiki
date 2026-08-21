@@ -5,6 +5,12 @@ to Lock Code Manager. The two integrations cover the same problem space —
 keymaster's per-slot features all have an LCM equivalent — but the modelling
 differs in a few places, so this page walks through the swap step by step.
 
+**The biggest difference is what you configure.** Keymaster gives you a fixed
+block of numbered slots and you fill them in. Lock Code Manager asks you to
+name a **person**, and picks the slot number itself by reading what the lock
+holds. Slot numbers still exist — locks are built around them — but you do not
+choose or maintain them.
+
 ## Before you start: a few things to know
 
 **Migrate one lock at a time.** Keymaster and LCM both actively sync
@@ -20,28 +26,36 @@ keymaster (or remove the keymaster entry for a lock), keymaster stops
 managing the slot but does not clear the PIN from the physical lock.
 That gives you two easy paths once the keymaster entry is gone:
 
-- **Reuse the slots.** Configure LCM with the same slot numbers and
-  PINs. LCM will re-sync those slots and pick up where keymaster left
-  off — no cleanup needed.
+- **Reuse the codes.** Add a user in LCM for each keymaster slot you want
+  to keep, with the same PIN. LCM allocates slot numbers by reading the lock,
+  so it will land on the occupied slots and re-sync them in place — no cleanup
+  needed. You do not get to pick which number each person gets, and you should
+  not need to.
 - **Start fresh.** Clear the codes from the lock (via your lock
   integration's clear-code service or the lock's keypad), then
   configure LCM however you want.
 
-Either way works — pick whichever fits how you want your slots laid out
-going forward.
+Either way works. Starting fresh is the tidier option if your keymaster slots
+grew organically, since LCM will pack users into the lowest free numbers.
+
+**One thing LCM does that keymaster does not:** removing a user clears their
+PIN from the lock. Keymaster leaves it programmed, which is how locks
+accumulate codes nobody can account for. If your lock already has some, LCM
+asks about them once — see
+[[Upgrading to 5.0#unmanaged-codes|Upgrading-to-5.0#unmanaged-codes]].
 
 ## Feature mapping
 
 | Keymaster | Lock Code Manager |
 | --- | --- |
-| Slot `name` | Slot `name` field |
-| Slot `pin` | Slot `pin` field |
-| Slot `enabled` toggle | Per-slot `switch.*_enabled` entity |
+| Slot `name` | The user's name — the thing you configure, and what every entity is named after |
+| Slot `pin` | The user's `pin` field |
+| Slot `enabled` toggle | Per-user `switch.*_enabled` entity |
 | Slot `notifications` flag | [Slot Usage Notifier][bp-notifier] blueprint |
 | `accesslimit_count` (uses-remaining) | [Slot Usage Limiter][bp-limiter] blueprint |
 | `accesslimit_date_range_start` / `_end` | [Date Range Condition][bp-date] blueprint, attached as a condition entity |
 | `accesslimit_day_of_week` (per-day + time window) | A `schedule` helper attached as a condition entity ([Using Condition Entities][cond]) |
-| `starting_code_slot` + `number_of_code_slots` | Any slot numbers you choose, configured in the LCM entry |
+| `starting_code_slot` + `number_of_code_slots` | Nothing to configure — LCM allocates slot numbers by reading the lock, and each provider declares where its numbers stop |
 | `autolock_enabled` + day/night minimums | [Auto Re-lock][bp-autolock] blueprint |
 | Parent / child lock relationships (one primary, others bolted on) | One LCM entry listing multiple `lock.*` entities as peers — no primary/secondary hierarchy |
 | Auto-generated keymaster Lovelace dashboard | LCM ships its own dashboard / view / section strategies — see [UI Strategies][ui-strategies] |

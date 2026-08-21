@@ -1,5 +1,13 @@
 # Blueprints
 
+> **Entity IDs changed in 5.0.** Blueprints take entity IDs as inputs, and
+> every Lock Code Manager entity was renamed from its slot number onto its
+> user's name when you upgraded — `..._code_slot_1_pin` became
+> `..._raman_pin`. Home Assistant does not rewrite IDs stored inside an
+> automation, so **automations built from these blueprints before 5.0 need
+> their inputs repointed.** The upgrade leaves a notification listing every
+> rename. See [[Upgrading to 5.0|Upgrading-to-5.0]].
+
 Lock Code Manager provides Home Assistant blueprints for advanced automation use cases. These blueprints let you build custom workflows on top of LCM without modifying the integration itself.
 
 Import them using the buttons below, or copy the YAML files from the [`blueprints/`](https://github.com/raman325/lock_code_manager/tree/main/blueprints) directory in the repository.
@@ -186,6 +194,26 @@ Your PIN and slot number templates can use these variables:
 
 ---
 
+## Finding a slot number
+
+Several blueprints above ask for a **slot number**, and nothing in the user
+interface shows you one — Lock Code Manager assigns each user a slot and
+manages it for you, so the configuration editor and the dashboard cards
+deliberately never mention it. Blueprints and actions still take one, because
+a lock addresses its credentials by position.
+
+To find the number for a user, open any of that user's entities and look at
+its `code_slot` attribute. In a template:
+
+```jinja
+{{ state_attr('text.all_locks_raman_pin', 'code_slot') }}
+```
+
+The number is stable: renaming a user does not change it, which is why
+renaming is free. It only changes if you remove the user and add them again.
+
+---
+
 ## Combining Blueprints and Condition Logic
 
 These blueprints can be combined with each other and with Home Assistant's built-in features for more advanced workflows. Each blueprint controls a different aspect of the same slot independently.
@@ -332,4 +360,4 @@ Your actions can reference these variables in templates:
 | `lock_name` | Friendly name of the lock where the PIN was used |
 | `timestamp` | Date and time the event occurred (YYYY-MM-DD HH:MM:SS) |
 
-> **Note:** Requires a lock that supports code slot events (produces `*_code_slot_*_pin_used` events). Uses `mode: queued` with max 10 to handle rapid successive uses.
+> **Note:** Requires a lock that supports code slot events (produces `*_credential_used` events; `*_code_slot_*_pin_used` before 5.0). Uses `mode: queued` with max 10 to handle rapid successive uses.

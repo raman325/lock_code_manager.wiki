@@ -1,13 +1,21 @@
 # UI Strategies
 
-Strategies are Lovelace generators: you write a small block of YAML, and Home Assistant calls into Lock Code Manager at render time to produce the views, sections, and cards. The strategy reads your LCM config entries directly, so it stays in sync as slots and locks are added or removed without you having to edit the dashboard.
+Strategies are Lovelace generators: you write a small block of YAML, and Home Assistant calls into Lock Code Manager at render time to produce the views, sections, and cards. The strategy reads your LCM config entries directly, so it stays in sync as users and locks are added or removed without you having to edit the dashboard.
+
+> **Changed in 5.0.** The generated dashboard is user-centric: it produces
+> [user cards](Custom-Cards#user-card-customlcm-user) rather than slot cards,
+> and adds an [Add user card](Custom-Cards#add-user-card-customlcm-add-user)
+> in its own section between the users and the locks. The strategy *type*
+> names below are unchanged, and so are the option names — including
+> `use_slot_cards`, which still selects the modern card over the legacy
+> entities-card layout. See [[Upgrading to 5.0|Upgrading-to-5.0]].
 
 LCM ships **four** strategies, all under the `custom:lock-code-manager*` family. They differ in **what scope of your LCM data** they render:
 
 | Strategy | Scope | Output |
 |---|---|---|
 | [Dashboard strategy](#dashboard-strategy) | The **entire integration** — every LCM config entry it discovers | A full dashboard: one view per config entry, plus an optional *User Codes* view aggregating every lock |
-| [View strategy](#view-strategy) | A **single config entry** | One view containing slot cards (and optionally lock-codes cards) for that entry |
+| [View strategy](#view-strategy) | A **single config entry** | One view containing user cards (and optionally lock-codes cards) for that entry |
 | [Slot section strategy](#slot-section-strategy) | A **single slot** in a single config entry | One slot card inside a `sections`-type view |
 | [Lock section strategy](#lock-section-strategy) | A **single lock entity** | One lock-codes card inside a `sections`-type view |
 
@@ -23,7 +31,7 @@ For the user-facing decision guide, see [[Add a UI for lock code management|Add-
 
 Generates a complete dashboard:
 
-- One view per LCM config entry (slot cards stacked, optionally followed by lock-codes cards).
+- One view per LCM config entry (user cards stacked, then an Add user card, optionally followed by lock-codes cards).
 - An optional **User Codes** view containing one lock-codes card per managed lock.
 
 ```yaml
@@ -37,16 +45,16 @@ strategy:
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `code_display` | `masked` \| `unmasked` \| `masked_with_reveal` | `masked_with_reveal` | Code-display mode applied to every slot card and lock-codes card. See [[Custom Cards#code-display-modes\|Custom-Cards#code-display-modes]]. |
-| `use_slot_cards` | bool | `true` | Use the modern slot card. Set `false` for the pre-2.0 entities-card layout (see [Legacy mode](#legacy-mode)). |
-| `show_conditions` | bool | `true` | Show the *Conditions* section in slot cards. |
-| `show_lock_status` | bool | `true` | Show the *Lock status* section in slot cards. |
-| `show_code_sensors` | bool | `true` | Includes per-lock code sensors in the generated dashboard. In the modern slot-card layout this is a no-op (the slot card no longer renders per-lock codes); still consumed by the legacy `use_slot_cards: false` entities-card layout. Accepted for backward compatibility either way. |
+| `code_display` | `masked` \| `unmasked` \| `masked_with_reveal` | `masked_with_reveal` | Code-display mode applied to every user card and lock-codes card. See [[Custom Cards#code-display-modes\|Custom-Cards#code-display-modes]]. |
+| `use_slot_cards` | bool | `true` | Use the modern user card. Set `false` for the pre-2.0 entities-card layout (see [Legacy mode](#legacy-mode)). |
+| `show_conditions` | bool | `true` | Show the *Conditions* section in user cards. |
+| `show_lock_status` | bool | `true` | Show the *Lock status* section in user cards. |
+| `show_code_sensors` | bool | `true` | Includes per-lock code sensors in the generated dashboard. In the modern layout this is a no-op (the user card no longer renders per-lock codes); still consumed by the legacy `use_slot_cards: false` entities-card layout. Accepted for backward compatibility either way. |
 | `show_lock_sync` | bool | `true` | Within *Lock status*, show per-lock sync state (in-sync, out-of-sync, syncing, suspended). |
-| `collapsed_sections` | array of `condition` \| `conditions` \| `lock_status` | `[]` | Sections that start collapsed in slot cards. (Both `condition` and `conditions` are accepted for the conditions section.) |
+| `collapsed_sections` | array of `condition` \| `conditions` \| `lock_status` | `[]` | Sections that start collapsed in user cards. (Both `condition` and `conditions` are accepted for the conditions section.) |
 | `show_per_configuration_lock_cards` | bool | `true` | Append lock-codes cards to each per-config-entry view. |
 | `show_all_lock_cards_view` | bool | `true` | Add the *User Codes* view that shows every lock's full code list. |
-| `condition_helpers` | `Record<config_entry_id, Record<slot_num, entity_id[]>>` | none | Extra helper entity IDs (toggles, schedules, etc.) shown alongside the configured condition entity inside the slot card. Lets users flip helpers from the dashboard without editing the slot. |
+| `condition_helpers` | `Record<config_entry_id, Record<slot_num, entity_id[]>>` | none | Extra helper entity IDs (toggles, schedules, etc.) shown alongside the configured condition entity inside the user card. Lets users flip helpers from the dashboard without editing the user. |
 
 ### Deprecated dashboard options
 
@@ -100,7 +108,7 @@ Either `config_entry_id` *or* `config_entry_title` is required — not both.
 | `config_entry_id` | string | — | LCM config entry ID. Use this for stability across renames. |
 | `config_entry_title` | string | — | LCM config entry title. Convenient for hand-edited YAML. |
 | `code_display` | `masked` \| `unmasked` \| `masked_with_reveal` | `masked_with_reveal` | Code-display mode for every card the view emits. |
-| `use_slot_cards` | bool | `true` | Use the modern slot card vs. legacy entities cards. |
+| `use_slot_cards` | bool | `true` | Use the modern user card vs. legacy entities cards. |
 | `show_conditions` | bool | `true` | Show the *Conditions* section in slot cards. |
 | `show_lock_status` | bool | `true` | Show the *Lock status* section in slot cards. |
 | `show_code_sensors` | bool | `true` | No-op in the modern slot-card layout; consumed by the legacy `use_slot_cards: false` entities-card layout. Accepted for backward compatibility. |

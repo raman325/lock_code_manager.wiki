@@ -1,6 +1,7 @@
 **[[Home]]**
 
 **Getting Started**
+- [[Upgrading to 5.0|Upgrading-to-5.0]]
 - [[Configuration Structure|Configuration-Structure]]
 - [[Adding and Removing Locks|Adding-and-Removing-Locks]]
 - [[Migrating from keymaster|Migrating-from-keymaster]]
@@ -11,6 +12,7 @@
 - [[Custom Cards|Custom-Cards]]
 
 **Features**
+- [[Managing Guests and Rentals|Managing-Guests-and-Rentals]]
 - [[Services and Actions|Services-and-Actions]]
 - [[Blueprints]]
 - [[Tracking lock state change events|Tracking-lock-state-change-events]]

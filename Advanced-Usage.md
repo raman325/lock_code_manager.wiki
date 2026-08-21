@@ -8,6 +8,6 @@ lock.lock_2
 
 You could have one config entry for `lock.lock_1` and `lock.lock_2` slots 1-4 and a second config entry for `lock.lock_1` and `lock.lock_2` slots 5-8, but if you tried to create the second config entry for slots 4-8, it would fail because slot 4 is already being managed for at least one of the locks in the first config entry.
 
-If you are trying to figure out how to automate lock codes for a rental property (as an example), you could have a config entry that manages the permanent PINs for you and your staff and a second config entry that manages the temporary PINs you assign to guests. All of the options (whether the PIN is enabled, the PIN itself, the name assigned to the slot) can be updated using the appropriate service call. For example, to update the PIN, you could call `text.set_value` on the entity ID for the slot's PIN.
+If you are trying to figure out how to automate lock codes for a rental property, see [[Managing guests and rentals|Managing-Guests-and-Rentals]] — it covers the two patterns (rotating a standing user versus adding and removing one per guest), which to pick, and how to drive either from a calendar. The two-config-entry split described above is one of the options it discusses: one entry for the permanent PINs you and your staff use, another for the temporary ones you hand to guests.
 
 While setting this up will definitely require some work, the integration is designed to maximize flexibility and give you as much control as possible.

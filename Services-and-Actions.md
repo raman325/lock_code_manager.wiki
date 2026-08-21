@@ -1,9 +1,11 @@
 # Services and Actions
 
-Lock Code Manager registers seven services (now called **actions** in modern Home Assistant). Five act on a lock or a config entry directly; two are pure helpers that return data (a generated PIN, a deobfuscated log).
+Lock Code Manager registers nine services (now called **actions** in modern Home Assistant). Seven act on a lock or a config entry directly; two are pure helpers that return data (a generated PIN, a deobfuscated log).
 
 | Action | What it does |
 |---|---|
+| [`lock_code_manager.add_user`](#add_user) | Add a user to a config entry, on a slot number chosen by reading the locks. |
+| [`lock_code_manager.delete_user`](#delete_user) | Remove a user, clearing their credential from the locks by default. |
 | [`lock_code_manager.set_usercode`](#set_usercode) | Write a PIN to a single slot on a managed lock, bypassing slot configuration. |
 | [`lock_code_manager.clear_usercode`](#clear_usercode) | Clear a single slot on a managed lock, bypassing slot configuration. |
 | [`lock_code_manager.set_slot_condition`](#set_slot_condition) | Attach a condition entity (calendar, schedule, etc.) to a slot. |
@@ -13,6 +15,62 @@ Lock Code Manager registers seven services (now called **actions** in modern Hom
 | [`lock_code_manager.deobfuscate_log`](#deobfuscate_log) | Reverse `pin#xxxxxxxx` tokens in pasted log text back to plaintext PINs for local debugging. |
 
 > **Tip:** All actions are also exposed in the UI's *Developer Tools → Actions* tab with full schema validation and help text.
+
+---
+
+## add_user
+
+Add a user to a config entry. You name the person; Lock Code Manager picks the slot number, by reading what each lock actually holds and asking each provider where its slot numbers stop. Everybody already configured keeps the number they have.
+
+This is the action behind the **Add user** card on the generated dashboard.
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `config_entry_id` | either | config-entry id | The LCM config entry to add the user to. Give this **or** `config_entry_title`, not both. |
+| `config_entry_title` | either | string | The config entry's title, matched ignoring case and punctuation. Convenient when writing YAML by hand. |
+| `name` | yes | string | The user's name. Must be unique within the entry and cannot contain `\|`. |
+| `pin` | no | string | Their PIN. Required if `enabled` is true, since a slot cannot be programmed without something to program. |
+| `enabled` | no | bool | Whether the user is active. Defaults to `true`. |
+| `condition` | no | entity | A condition entity gating the PIN, same domains as [`set_slot_condition`](#set_slot_condition). |
+
+**Errors:** `ServiceValidationError` if the name is invalid or already used, if `enabled` is true without a PIN, or if no slot number is free on the locks.
+
+The action does not return until the entry has finished reacting, so the new user's entities exist by the time it does — you can address them in the next step of the same script.
+
+```yaml
+action: lock_code_manager.add_user
+data:
+  config_entry_title: All Locks
+  name: Dog Walker
+  pin: "4821"
+  condition: calendar.dog_walking
+```
+
+---
+
+## delete_user
+
+Remove a user from a config entry, and by default clear their credential from every lock in it.
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `config_entry_id` | either | config-entry id | The LCM config entry the user belongs to. Give this **or** `config_entry_title`. |
+| `config_entry_title` | either | string | The config entry's title, matched ignoring case and punctuation. |
+| `name` | yes | string | The user to remove, matched the same way. |
+| `clear_credentials` | no | bool | Whether to clear their PIN from the locks. Defaults to `true`. |
+
+**Errors:** `ServiceValidationError` if no user of that name exists in the entry.
+
+`clear_credentials: false` hands the credential over rather than revoking it: the code goes on working and Lock Code Manager stops managing it. The slot stays occupied, so it will not be handed to a new user. Use it when somebody is taking over a code you no longer want tracked here — not to remove access.
+
+> **Before 5.0, removal never cleared the PIN.** The code kept working and the slot was consumed permanently. See [[Upgrading to 5.0|Upgrading-to-5.0]].
+
+```yaml
+action: lock_code_manager.delete_user
+data:
+  config_entry_title: All Locks
+  name: Dog Walker
+```
 
 ---
 
