@@ -51,7 +51,7 @@ Welcome to the Lock Code Manager wiki!
 - [[Schlage-integration]] - Schlage WiFi locks
 - [[Virtual-integration]] - Virtual locks for testing
 - [[Z-Wave-integration]] - Z-Wave locks
-- [[Z-Wave-JS-UI-integration]] - Z-Wave locks bridged via zwave-js-ui's MQTT gateway
+- [[Z-Wave JS UI (MQTT)|Z-Wave-JS-UI-(MQTT)]] - Z-Wave locks bridged via zwave-js-ui's MQTT gateway
 - [[ZHA-integration]] - Zigbee Home Automation locks
 - [[Zigbee2MQTT-integration]] - Zigbee2MQTT (MQTT-bridged) locks
 
