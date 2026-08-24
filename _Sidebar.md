@@ -46,5 +46,6 @@
 - [[Schlage|Schlage-integration]]
 - [[Virtual|Virtual-integration]]
 - [[Z-Wave|Z-Wave-integration]]
+- [[Z-Wave JS UI (MQTT)|Z-Wave-JS-UI-integration]]
 - [[ZHA|ZHA-integration]]
 - [[Zigbee2MQTT|Zigbee2MQTT-integration]]
