@@ -15,8 +15,8 @@ Only **User Code CC** locks are supported. **User Credential (U3C)** locks — t
 ## Requirements
 
 - [zwave-js-ui](https://github.com/zwave-js/zwave-js-ui) running with its MQTT gateway enabled, connected to the same broker as Home Assistant's [MQTT](https://www.home-assistant.io/integrations/mqtt/) integration
-- Gateway **Type** set to **Named** or **ValueID** in zwave-js-ui's settings. **Manual** gateway type is not supported — see [Limitations](#limitations)
-- **Retain** enabled in zwave-js-ui's MQTT settings — Lock Code Manager finds the gateway by reading its retained client-status topic; see [Setup](#setup)
+- Gateway **Type** **Named** or **ValueID** gives full functionality. **Manual** gateway type works in a reduced, polling-only mode — see [Limitations](#limitations)
+- **Retain** enabled in zwave-js-ui's MQTT settings is recommended. The gateway is normally identified directly from the lock's own discovery data; the fallback discovery path additionally needs the gateway's retained client-status topic
 - A Z-Wave lock exposing the **User Code** command class (0x63)
 - The lock entity must appear as `lock.*` from the `mqtt` integration in Home Assistant
 
@@ -42,11 +42,11 @@ If you select an MQTT lock that Lock Code Manager can't attribute to a supported
 
 ### Gateway discovery
 
-Lock Code Manager resolves which zwave-js-ui gateway serves a lock automatically, from the lock's own MQTT prefix:
+Lock Code Manager resolves which zwave-js-ui gateway serves a lock automatically. zwave-js-ui embeds its own status topic in every discovery payload it publishes, so each lock names its gateway directly — this handles any number of gateways, including several sharing one MQTT prefix. When a lock's discovery data lacks that entry, a fallback scan of the prefix's client-status topics runs instead:
 
 - If exactly one zwave-js-ui gateway is visible under the lock's MQTT prefix, it's used directly.
 - Multiple zwave-js-ui gateways are supported — for example, more than one Z-Wave network bridged under different prefixes on the same broker. When more than one gateway shares a prefix, Lock Code Manager queries each and matches the one reporting the lock's Z-Wave home ID.
-- If two gateways under the **same** prefix report the **same** home ID — typically a primary and secondary controller both bridging the same network — resolution is ambiguous and is refused rather than guessed. Point each network's gateway at its own MQTT prefix to resolve this.
+- In the fallback scan only: if two gateways under the **same** prefix report the **same** home ID — typically a primary and secondary controller bridging one network — resolution is ambiguous and is refused rather than guessed.
 
 ## Push Updates and Keypad Events
 
@@ -55,13 +55,13 @@ Lock Code Manager subscribes to the lock's node topic and applies updates as the
 - User Code value publications (PIN set/cleared, in either the Named or ValueID topic shape) confirm the slot's state without waiting for the next poll.
 - Keypad lock/unlock events are delivered via Notification CC publications and fire the same `pin_used` code slot events used by the [[Blueprints|Blueprints]] usage-limiting automations.
 
-Polling still runs as a fallback (every 5 minutes), and a hard refresh runs hourly to re-read every slot and catch anything a dropped MQTT message missed.
+A hard refresh runs hourly to re-read every slot and catch anything a dropped MQTT message missed. Locks running in polling-only mode (Manual gateway type) are instead polled on a regular cadence.
 
 ## Limitations
 
-- **Manual gateway type is not supported.** Lock Code Manager derives a lock's MQTT addressing (gateway prefix, node topic) by parsing its discovery `state_topic`. With gateway type **Manual**, zwave-js-ui only publishes values you've explicitly configured on custom topics, so this parsing fails and the lock shows as disconnected. Switch the gateway to **Named** or **ValueID**.
+- **Manual gateway type runs in a reduced mode.** Custom per-value topics can't be shape-parsed for the lock's node topic, so push updates and keypad events are unavailable; PIN reads, writes, and sync still work through the gateway api, with polling standing in for push. Switch to **Named** or **ValueID** for full functionality, including "unlocked by user" events.
 - **User Credential (U3C) locks are not supported.** This provider currently speaks User Code CC only; U3C-only locks need the official [[Z-Wave|Z-Wave-integration]] integration.
-- **Duplicate gateways on one prefix are refused.** See [Gateway discovery](#gateway-discovery) above.
+- **Duplicate gateways on one prefix are refused in the fallback discovery path only.** See [Gateway discovery](#gateway-discovery) above.
 - **Sequential slot reads**: like the Zigbee2MQTT provider, PIN codes are read one slot at a time rather than in parallel, to avoid overwhelming the gateway and mesh.
 
 ## Security: PINs Travel Over MQTT in Cleartext
@@ -76,7 +76,7 @@ Support for this provider is new. If you have tested Lock Code Manager with a Z-
 
 ### Lock not detected / shows as disconnected
 
-Confirm the lock's device identifier in Home Assistant's device registry matches the `zwavejs2mqtt_<home_id>_node<node_id>` pattern zwave-js-ui publishes, and that the gateway **Type** is **Named** or **ValueID**, not **Manual**.
+Confirm the lock's device identifier in Home Assistant's device registry ends with the `<home_id>_node<node_id>` pattern zwave-js-ui publishes (the prefix is `zwavejs2mqtt_` by default but honors a custom `UID_DISCOVERY_PREFIX`).
 
 ### "Cannot resolve gateway" / lock stuck disconnected
 
