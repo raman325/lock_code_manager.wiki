@@ -1,1 +1,0 @@
-If you'd like to receive notifications when a particular PIN is used, or when any PIN is used, you will need to set up an automation that is triggered by the `lock_code_manager_state_changed` event as described here: https://github.com/raman325/lock_code_manager/wiki/Tracking-lock-state-change-events
