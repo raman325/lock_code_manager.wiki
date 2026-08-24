@@ -14,11 +14,11 @@ The `LockUsercodeUpdateCoordinator` manages state through three update modes:
 
 All modes include an initial poll to populate coordinator data.
 
-> **Important**: even with push enabled, you must implement `async_get_users()` (or the legacy `async_get_usercodes()`). The coordinator calls it for the initial load and any manual refresh request.
+> **Important**: even with push enabled, you must implement `async_get_users()` — it backs the default `async_get_usercodes()` projection the coordinator calls for the initial load and any manual refresh request.
 
 ## Coordinator Data Model
 
-Coordinator data is `dict[int, SlotCredential]`. Each entry maps an LCM slot number to a `SlotCredential`:
+Coordinator data is `dict[CredentialAddress, SlotCredential]`. A `CredentialAddress` is `(user_ref, credential_type)` — LCM's own keyspace naming which managed user and which kind of credential. `user_ref` is the user's slot number, kept as internal bookkeeping (the user-facing identity is the user's name). Providers never build addresses: they report slot-keyed `dict[int, SlotCredential]` maps and the coordinator lifts them into the address keyspace via `pin_address(slot)`. Each `SlotCredential` is one of:
 
 - `SlotCredential.empty()` — slot has no credential
 - `SlotCredential.unreadable()` — slot is occupied but the value is masked or write-only
@@ -26,8 +26,8 @@ Coordinator data is `dict[int, SlotCredential]`. Each entry maps an LCM slot num
 
 Providers expose this in two ways:
 
-1. **`async_get_users() -> list[User]`** (the new path, post-4.0.0) — return a list of `User` objects each carrying `credentials: list[Credential]`. The base class's `async_get_usercodes()` projects these to `dict[int, SlotCredential]` via `user.pin_credentials`. Native-user providers map the lock's actual users; slot-only providers synthesize a single-credential user per occupied slot using `user_from_slot(slot, state)`.
-2. **`async_get_usercodes() -> dict[int, SlotCredential]`** (default-implemented) — the projection layer. Override only if you have a faster path to slot data than walking users.
+1. **`async_get_users(slots=None) -> list[User]`** — return a list of `User` objects each carrying `credentials: list[Credential]`. The base class's `async_get_usercodes()` projects these to `dict[int, SlotCredential]` via each user's PIN credentials. Native-user providers map the lock's actual users; slot-only providers synthesize a single-credential user per occupied slot using `user_from_slot(slot, state)`. `slots` names which credential indices to report on (`None` means the slots this integration manages); providers that ask the lock one index at a time must honour it, whole-lock readers may ignore it.
+2. **`async_get_usercodes(slots=None) -> dict[int, SlotCredential]`** (default-implemented) — the projection layer. Override only if you have a faster path to slot data than walking users.
 
 ## Provider Architecture
 
@@ -35,7 +35,7 @@ Providers expose this in two ways:
 ┌─────────────────────────────────────────────────────────────────┐
 │                LockUsercodeUpdateCoordinator                    │
 ├─────────────────────────────────────────────────────────────────┤
-│  data: dict[int, SlotCredential]       # slot -> credential     │
+│  data: dict[CredentialAddress, SlotCredential]                  │
 ├─────────────────────────────────────────────────────────────────┤
 │  async_get_usercodes()                 # poll method            │
 │  push_update({slot: SlotCredential})   # push entry point       │
@@ -51,15 +51,16 @@ Providers expose this in two ways:
 │  Properties:                                                    │
 │    supports_push: bool                  # opt in to push mode   │
 │    supports_native_users: bool          # user lifecycle path   │
+│    credential_index_follows_slot: bool  # slot IS device index  │
 │    usercode_scan_interval: timedelta    # polling interval      │
 │    hard_refresh_interval: timedelta     # drift detection       │
 │    connection_check_interval: timedelta # connection polling    │
 ├─────────────────────────────────────────────────────────────────┤
 │  Always implement:                                              │
-│    async_get_users() -> list[User]                              │
-│    async_set_credential(user_id, credential, pin, ...) -> bool  │
+│    async_get_users(slots=None) -> list[User]                    │
+│    async_set_credential(user_id, credential, pin, ...)          │
+│        -> WriteResult                                           │
 │    async_delete_credential(ref) -> bool                         │
-│    is_integration_connected() -> bool                           │
 ├─────────────────────────────────────────────────────────────────┤
 │  Native-user providers also implement:                          │
 │    async_set_user(user) -> SetUserResult                        │
@@ -67,9 +68,10 @@ Providers expose this in two ways:
 │    async_get_capabilities() -> LockCapabilities                 │
 ├─────────────────────────────────────────────────────────────────┤
 │  Optional:                                                      │
+│    async_is_integration_connected()     # default: entry LOADED │
 │    async_hard_refresh_codes()           # re-fetch from device  │
-│    subscribe_push_updates()             # set up listeners      │
-│    unsubscribe_push_updates()           # clean up listeners    │
+│    setup_push_subscription()            # set up listeners      │
+│    teardown_push_subscription()         # clean up listeners    │
 │    async_release_managed_slot(slot)     # slot teardown hook    │
 └─────────────────────────────────────────────────────────────────┘
                               │
@@ -84,10 +86,12 @@ Providers expose this in two ways:
 
 Providers split into two flavors based on the lock's user model:
 
-- **Slot-only** — the lock indexes credentials by slot directly with no user concept (Z-Wave User Code CC, ZHA, Zigbee2MQTT, Virtual) OR the user is the credential's friendly name (Akuvox, Schlage). Set `supports_native_users = False` (the default). LCM addresses credentials by slot; `user_id` in `async_set_credential` is ignored.
-- **Native-user** — the lock has a real user record that owns one or more credentials (Matter, Z-Wave User Credential CC). Set `supports_native_users = True`. LCM follows a user-first lifecycle: `async_set_user` then `async_set_credential`. Implement `async_get_capabilities()` so the seam can decide whether to write a user record before the credential.
+- **Slot-only** — the lock indexes credentials by slot directly with no user concept (ZHA, Zigbee2MQTT, Virtual) OR the user is the credential's friendly name (Akuvox, Schlage). Set `supports_native_users = False` (the default). LCM addresses credentials by slot; `user_id` in `async_set_credential` is ignored.
+- **Native-user** — the lock has a real user record that owns one or more credentials (Matter; Z-Wave JS, whose unified `node.access_control` API covers both User Code CC and User Credential CC locks). Set `supports_native_users = True`. LCM follows a user-first lifecycle: `async_set_user` then `async_set_credential`. Implement `async_get_capabilities()` so the seam can decide whether to write a user record before the credential — a native-user provider can still serve a lock with no named users (capabilities reporting `supports_user_management=False` or `max_user_name_length=0` skip the user path).
 
 The seam (`_set_credential` / `_delete_credential` in `BaseLock`) routes the orchestration automatically; you just implement the primitives.
+
+Orthogonal to this split is `credential_index_follows_slot`: `True` (the default) when the LCM slot number IS the lock's credential index (Z-Wave, every slot-only provider), so out-of-range slots are rejected before the write; `False` when the lock allocates its own index (Matter), making the slot number an LCM-side label with no device-side bound.
 
 ## Update Modes
 
@@ -124,10 +128,10 @@ For integrations that emit real-time events (Z-Wave value updates, Matter LockUs
 
 **Flow**:
 
-1. Provider subscribes to integration events in `subscribe_push_updates()`
+1. Provider subscribes to integration events in `setup_push_subscription()`
 2. An event fires
 3. Provider's handler resolves the LCM slot (for native-user providers under the tag identity model, this means walking `userIndex → user.name → lcm:<slot>:` tag) and the `SlotCredential` value
-4. Provider calls `self.coordinator.push_update({slot: SlotCredential})`
+4. Provider calls `self._push_credential_update(slot, credential)` (forwards to `coordinator.push_update`)
 5. Coordinator merges and notifies entities immediately
 
 **When to use**: any integration with push. Cuts polling overhead and gives the UI real-time feedback.
@@ -168,6 +172,7 @@ Drift detection re-reads the lock to catch changes the push path missed (keypad-
 | -------- | ------- | ------- |
 | `supports_push` | `False` | Opt-in to push mode (disables polling for updates; polling for drift still applies) |
 | `supports_native_users` | `False` | Opt-in to the user lifecycle path |
+| `credential_index_follows_slot` | `True` | Whether the LCM slot number is the device credential index (`False` = lock allocates its own, e.g. Matter; disables the slot-capacity bounds check) |
 | `usercode_scan_interval` | 1 minute | How often to poll for updates (ignored if `supports_push=True`) |
 | `hard_refresh_interval` | `None` | How often to hard refresh for drift detection (`None` = disabled) |
 | `connection_check_interval` | 30 seconds | How often to check connection state (`None` = disabled, used when the integration emits config-entry state changes) |
@@ -179,6 +184,8 @@ Drift detection re-reads the lock to catch changes the push path missed (keypad-
 Return the lock's users with their credentials.
 
 ```python
+from collections.abc import Collection
+
 from custom_components.lock_code_manager.domain.credentials import (
     Credential,
     CredentialType,
@@ -189,7 +196,7 @@ from custom_components.lock_code_manager.domain.models import SlotCredential
 
 
 # Slot-only: synthesize one user per occupied slot.
-async def async_get_users(self) -> list[User]:
+async def async_get_users(self, slots: Collection[int] | None = None) -> list[User]:
     """Read current credential state from the device."""
     try:
         raw = await self._device.get_all_codes()
@@ -206,7 +213,7 @@ async def async_get_users(self) -> list[User]:
 
 
 # Native-user: return the lock's actual users.
-async def async_get_users(self) -> list[User]:
+async def async_get_users(self, slots: Collection[int] | None = None) -> list[User]:
     """Read users + credentials from the lock."""
     raw_users = await self._driver.list_users()
     raw_creds = await self._driver.list_credentials()
@@ -245,8 +252,8 @@ async def async_set_credential(
     *,
     name: str | None,
     source: Literal["sync", "direct"],
-) -> bool:
-    """Write a PIN to a slot; return whether the lock changed."""
+) -> WriteResult:
+    """Write a PIN to a slot; return the write outcome."""
     try:
         await self._driver.set_pin(
             user_id=user_id,
@@ -263,10 +270,10 @@ async def async_set_credential(
         raise LockDisconnected(
             f"set credential slot {credential.slot} failed: {err}"
         ) from err
-    return True
+    return WriteResult.CONFIRMED
 ```
 
-Return `True` if the value changed, `False` if the lock confirmed it was already set. When you can't tell (write-only locks like Matter), return `True` — the seam uses this to drive a coordinator refresh.
+Return `WriteResult.NO_CHANGE` if the lock confirmed the value was already set, `WriteResult.CONFIRMED` when the lock acknowledged the write, and `WriteResult.OPTIMISTIC` when the result is ambiguous (the write may have landed but is unconfirmed, e.g. a masked read-back). The outcome drives the coordinator refresh and the verified/unverified slot lifecycle: an optimistic write is pushed as the believed value, marked unverified, and confirmed by a later push event or hard-refresh read.
 
 ### `async_delete_credential()`
 
@@ -325,10 +332,10 @@ async def _find_user_index_for_slot(self, slot: int) -> int | None:
     """Return the lock user_id LCM owns for slot, if any.
 
     1. Canonical pass: a user whose name parses to this LCM slot.
-    2. Legacy adoption: an untagged user at the pre-PR-C invariant
-       (user_id == slot for U3C; credential_index == slot for Matter)
-       that also owns a PIN at the slot. Skip users already tagged for
-       a different slot so we don't re-bind cross-slot.
+    2. Legacy adoption: an untagged user owning a PIN credential at
+       the slot (installs from before the tag identity model pinned
+       the credential index to the LCM slot). Skip users already
+       tagged for any slot so we don't re-bind cross-slot.
     """
     users = await self.async_get_users()
     try:
@@ -342,8 +349,7 @@ async def _find_user_index_for_slot(self, slot: int) -> int | None:
             (
                 u.user_id
                 for u in users
-                if u.user_id == slot
-                and parse_tag(u.name or "")[0] is None
+                if parse_tag(u.name or "")[0] is None
                 for cred in u.pin_credentials
                 if cred.slot == slot
             ),
@@ -351,7 +357,7 @@ async def _find_user_index_for_slot(self, slot: int) -> int | None:
         )
 ```
 
-The legacy adoption pass is what makes pre-4.0.0 installs upgrade seamlessly without orphaning existing PINs.
+The legacy adoption pass is what lets installs from before the tag identity model upgrade without orphaning existing PINs.
 
 ### `async_delete_user()` (Native-User Only)
 
@@ -387,13 +393,15 @@ async def async_get_capabilities(self) -> LockCapabilities:
 
 The seam reads `supports_user_management` and `max_user_name_length` to decide whether the user-lifecycle path applies, and to size the tagged user name.
 
-### `is_integration_connected()`
+### `async_is_integration_connected()`
 
 ```python
-def is_integration_connected(self) -> bool:
+async def async_is_integration_connected(self) -> bool:
     """Return whether the integration is connected."""
     return self.lock_config_entry.state == ConfigEntryState.LOADED
 ```
+
+The base default already does exactly this; override only for integration-specific connection signals. The device layer has its own hook, `async_is_device_available()` (default `True`) — the lock is reachable only when both are up.
 
 ## Implementing Push Updates
 
@@ -407,11 +415,13 @@ def supports_push(self) -> bool:
 
 ### 2. Subscribe to events
 
+Override `setup_push_subscription()` (the base's `@final` `subscribe_push_updates()` wraps it with error handling and retry-on-reconnect). Register each unsub callable via `_register_push_unsub()` so the base can release everything on teardown.
+
 ```python
 @callback
-def subscribe_push_updates(self) -> None:
+def setup_push_subscription(self) -> None:
     """Subscribe to real-time updates. Must be idempotent."""
-    if self._event_unsub is not None:
+    if self._push_unsubs:
         return
 
     @callback
@@ -422,21 +432,18 @@ def subscribe_push_updates(self) -> None:
             if event_data.get("pin")
             else SlotCredential.empty()
         )
-        if self.coordinator:
-            self.coordinator.push_update({slot: state})
+        self._push_credential_update(slot, state)
 
-    self._event_unsub = self._device.subscribe(on_code_changed)
+    self._register_push_unsub(self._device.subscribe(on_code_changed))
 ```
 
 ### 3. Tear down on unload
 
 ```python
 @callback
-def unsubscribe_push_updates(self) -> None:
+def teardown_push_subscription(self) -> None:
     """Unsubscribe. Must be idempotent."""
-    if self._event_unsub:
-        self._event_unsub()
-        self._event_unsub = None
+    self._clear_push_unsubs()
 ```
 
 ### Push under the tag identity model
@@ -449,10 +456,11 @@ Providers must raise `LockCodeManagerProviderError` subclasses for lock-side fai
 
 | Exception | When to raise | Seam behavior |
 | --- | --- | --- |
-| `LockDisconnected` | Transient communication failure (lock asleep, integration not loaded, network glitch) | Retry with backoff |
-| `LockOperationFailed` | Lock reachable but the operation didn't take (rejected input, response timeout) | Log + propagate |
-| `CodeRejectedError` | Lock will not accept this PIN (any reason) | Disable slot, persistent notification |
-| `DuplicateCodeError` | PIN duplicates another slot's value | Disable slot, persistent notification (subclass of CodeRejectedError) |
+| `LockDisconnected` | Transient communication failure (lock asleep, integration not loaded, network glitch) | Retry with backoff (feeds the lock's unreachable breaker) |
+| `LockOperationFailed` | Lock reachable but the operation didn't take (rejected input, response timeout) | Retry next tick; repeated failures suspend the slot with a repair issue |
+| `LockOperationUnsupported` | The lock can never accept the request as configured (e.g. slot out of range) | Suspend the slot immediately, repair issue (subclass of LockOperationFailed) |
+| `CodeRejectedError` | Lock will not accept this PIN (any reason) | Disable slot, repair issue |
+| `DuplicateCodeError` | PIN duplicates another slot's value | Disable slot, repair issue (subclass of CodeRejectedError) |
 | `ProviderNotImplementedError` | A primitive is missing on a subclass (raised by `BaseLock` defaults) | Programmer error; do not raise from real provider code |
 
 ```python
@@ -480,7 +488,7 @@ async def async_set_credential(self, user_id, credential, pin, *, name, source):
             lock_entity_id=self.lock.entity_id,
             reason=str(err),
         ) from err
-    return True
+    return WriteResult.CONFIRMED
 ```
 
 Do **not** raise bare `Exception` or `HomeAssistantError` from providers — those bypass the routing.
@@ -490,19 +498,19 @@ Do **not** raise bare `Exception` or `HomeAssistantError` from providers — tho
 The base class provides automatic rate limiting through `_execute_rate_limited()`. The `@final` `async_internal_*` methods apply it:
 
 - `async_internal_get_usercodes()` — rate-limited get
-- `async_set_usercode()` — rate-limited set + refresh
-- `async_clear_usercode()` — rate-limited clear + refresh
+- `async_internal_set_usercode()` — rate-limited set + duplicate checks + refresh
+- `async_internal_clear_usercode()` — rate-limited clear + refresh
 - `async_internal_hard_refresh_codes()` — rate-limited hard refresh
 
 Default delay between operations is 2 seconds (`MIN_OPERATION_DELAY`).
 
-For read-modify-write sequences (e.g., Akuvox's list-then-modify pattern), there is an outer `_sequence_lock` that providers can acquire to make the whole sequence atomic without deadlocking on the inner per-call lock.
+For read-modify-write sequences (e.g., Akuvox's list-then-modify pattern), there is an outer sequence lock (`async with self._serialize_sequence():`) that makes the whole sequence atomic without deadlocking on the inner per-call lock.
 
 ## Connection State Management
 
 The base class handles connection state transitions:
 
-1. **Reconnection detection**: when `is_integration_connected()` transitions from `False` to `True`:
+1. **Reconnection detection**: when end-to-end reachability (`async_is_integration_connected()` and `async_is_device_available()` combined) transitions from `False` to `True`:
    - Coordinator refresh is triggered
    - Push subscriptions are re-established (if `supports_push=True`)
 2. **Disconnection handling**: when it transitions from `True` to `False`:
@@ -515,7 +523,7 @@ For these "rich-state" integrations, set `connection_check_interval = None` sinc
 
 ## Slot Teardown Hook
 
-When a slot is removed from LCM config, the base seam calls `async_release_managed_slot(slot)` on each provider that manages that slot. The default implementation is a no-op. Native-user providers override to remove the persistent user anchor for the slot (and any remaining credentials cascade per spec).
+When a user is removed from LCM config (or a lock is removed from a user), the teardown path calls `async_release_managed_slot(slot)` with the user's slot number on each lock that carried it. The default implementation clears the slot's credential — leaving it programmed would mean a deleted user's PIN still opens the door, and the slot number could never be reissued. Native-user providers override to delete the persistent user anchor for the slot instead (the lock's cascade removes its credentials, so they must not also clear).
 
 ```python
 async def async_release_managed_slot(self, slot: int) -> None:
@@ -525,7 +533,7 @@ async def async_release_managed_slot(self, slot: int) -> None:
         await self.async_delete_user(user_id)
 ```
 
-Wrap in `try/except LockDisconnected` — slot teardown can't block on lock connectivity.
+Let `LockDisconnected` / `LockOperationFailed` bubble — the caller treats teardown as best-effort, logging a warning without blocking the removal.
 
 ## Best Practices
 
@@ -534,6 +542,6 @@ Wrap in `try/except LockDisconnected` — slot teardown can't block on lock conn
 3. **Cache appropriately** — `async_get_users()` may return cached data; `async_hard_refresh_codes()` must bypass cache.
 4. **Use the typed exceptions** — `LockDisconnected` for transient, `CodeRejectedError` for permanent rejections, `LockOperationFailed` for everything in between.
 5. **Make subscriptions idempotent** — both subscribe and unsubscribe may be called multiple times.
-6. **Return `True` when uncertain** — for write-only locks, returning `True` from set/delete primitives drives a coordinator refresh; returning `False` skips it.
-7. **Use the orchestration helpers** — call the `@final` seam methods (`async_set_usercode` / `async_clear_usercode`), not the primitives directly. The seam owns rate limiting, connection checks, and coordinator routing.
+6. **Signal uncertainty, don't hide it** — an ambiguous set returns `WriteResult.OPTIMISTIC` so the seam pushes the believed value unverified and confirms it via push or hard refresh; an uncertain delete returns `True` so the coordinator re-reads.
+7. **Use the orchestration helpers** — call the `@final` seam methods (`async_internal_set_usercode` / `async_internal_clear_usercode`), not the primitives directly. The seam owns rate limiting, connection checks, and coordinator routing.
 8. **Resolve LCM slots, not lock indices, in push handlers** — for native-user providers under the tag identity model, the lock's user_id / credential_index may differ from the LCM slot. Always resolve via the owning user's `lcm:<slot>:` tag.

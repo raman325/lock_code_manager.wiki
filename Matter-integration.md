@@ -17,14 +17,14 @@ Matter lock PINs are **write-only** — the lock accepts PIN codes but never rev
 - A Matter lock with User Management (USR) feature and PIN credential support
 - The Matter integration configured and connected in Home Assistant
 
-## How LCM Tags Lock Users (4.0.0+)
+## How LCM Tags Lock Users
 
-LCM identifies its own Matter users by writing a tag into the user name field: `lcm:<slot>:<friendly name>`. So an LCM-managed user for slot 3 named "Alice" appears on the lock as `lcm:3:Alice`. This lets LCM coexist with other Matter controllers (or keypad-enrolled users) on the same lock — users whose names don't carry the tag are invisible to LCM's write paths.
+LCM identifies its own Matter users by writing a tag into the user name field: `lcm:<slot>:<name>`. So an LCM user named "Alice" whose internal slot number is 3 appears on the lock as `lcm:3:Alice`. This lets LCM coexist with other Matter controllers (or keypad-enrolled users) on the same lock — users whose names don't carry the tag are invisible to LCM's write paths.
 
 Two lifecycle consequences worth knowing:
 
-- **Lock-side users persist across PIN clear/replace cycles**. Clearing a slot's PIN deletes the credential but leaves the user record in place as a stable slot anchor. The user is removed only when the slot itself is removed from LCM's config.
-- **Matter credential indices are opaque**. Previously, LCM pinned the Matter credential index to the LCM slot number; now Matter auto-allocates and LCM discovers the credential by walking the tagged user's credential list. You may see the on-lock credential index differ from the LCM slot, which is expected.
+- **Lock-side users persist across PIN clear/replace cycles**. Clearing a user's PIN deletes the credential but leaves the lock-side user record in place as a stable anchor. The lock-side user is removed only when the user is removed from LCM entirely.
+- **Matter credential indices are opaque**. LCM does not pin the Matter credential index to its internal slot number; Matter auto-allocates and LCM discovers the credential by walking the tagged user's credential list. You may see the on-lock credential index differ from LCM's slot number, which is expected.
 
 On upgrade from an earlier version, LCM adopts existing pre-tagged users at their old `credential_index == slot` position so existing PINs don't get orphaned.
 

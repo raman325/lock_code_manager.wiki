@@ -4,7 +4,7 @@ Lock Code Manager supports Akuvox smart locks and intercoms via the Local Akuvox
 
 ## How It Works
 
-Akuvox devices manage users with PINs. Lock Code Manager tags each user with `lcm:<slot>:` in the name to track which users it manages. For example, a user named "Guest" on slot 3 becomes `lcm:3:Guest`.
+Akuvox devices manage users with PINs. Lock Code Manager tags each device-side user with `lcm:<slot>:` in the name to track which users it manages. For example, an LCM user named "Guest" whose internal slot number is 3 appears on the device as `lcm:3:Guest`.
 
 > **Format change in 4.0.0**: Earlier versions used the `[LCM:<slot>] <name>` tag format. LCM still recognizes the old format on read, and rewrites each user to the new canonical `lcm:<slot>:<name>` form on the next write that touches it (set PIN, name change, etc.). Users LCM doesn't touch after upgrading stay in the old format and continue to work; the format converges as normal LCM activity rotates each user.
 

@@ -4,7 +4,7 @@ Lock Code Manager supports Z-Wave locks via the [Z-Wave JS](https://www.home-ass
 
 ## How It Works
 
-Z-Wave locks store PIN codes in numbered user code slots. Lock Code Manager reads, sets, and clears these codes via the Z-Wave JS driver. Most Z-Wave locks support push updates — when a code is used or changed, the lock notifies Home Assistant immediately.
+In Lock Code Manager you configure named users; the lock itself stores PIN codes in numbered user code slots, and LCM assigns each user's PIN to one of those slots for you (the slot number is internal bookkeeping — the interface addresses everything by user). Lock Code Manager reads, sets, and clears these codes via the Z-Wave JS driver. Most Z-Wave locks support push updates — when a code is used or changed, the lock notifies Home Assistant immediately.
 
 Some Z-Wave locks mask PIN codes (returning `****` instead of the actual value). Lock Code Manager handles this transparently — masked codes are treated as "occupied but unreadable" and the configured PIN is shown in the sensor display.
 
@@ -13,12 +13,12 @@ Some Z-Wave locks mask PIN codes (returning `****` instead of the actual value).
 Z-Wave locks expose codes through one of two command classes:
 
 - **User Code CC (UC)** — the older slot-only model: a slot holds a PIN with no user concept. LCM addresses these by slot number directly. No on-lock identity tag is needed (there is no name field).
-- **User Credential CC (U3C)** — the newer Z-Wave Plus v2 model: each PIN belongs to a named user. As of LCM 4.0.0, LCM tags its own U3C users with `lcm:<slot>:<friendly name>` in the user-name field — so a slot-3 user named "Alice" appears on the lock as `lcm:3:Alice`. This lets LCM coexist with other controllers managing their own users on the same lock.
+- **User Credential CC (U3C)** — the newer Z-Wave Plus v2 model: each PIN belongs to a named user on the lock. LCM tags its own U3C users with `lcm:<slot>:<name>` in the user-name field — so an LCM user named "Alice" whose internal slot number is 3 appears on the lock as `lcm:3:Alice`. This lets LCM coexist with other controllers managing their own users on the same lock.
 
 For U3C locks, two consequences worth knowing:
 
-- **Lock-side `user_id` is no longer pinned to the LCM slot**. Previously LCM created users at `user_id == slot`; now Z-Wave auto-allocates a free `user_id` and LCM discovers the user by walking the lock's user list for the tag. You may see the on-lock user_id differ from the LCM slot, which is expected.
-- **Existing installs migrate seamlessly**. On the first write to a slot after upgrade, LCM scans for an untagged user at the old `user_id == slot` position; if found, it adopts that user (preserving its credentials) and rewrites its name to the new tagged form. No PIN re-entry needed.
+- **Lock-side `user_id` is not pinned to LCM's slot number**. Z-Wave auto-allocates a free `user_id` and LCM discovers the user by walking the lock's user list for the tag. You may see the on-lock user_id differ from LCM's internal slot number, which is expected.
+- **Existing installs migrate seamlessly**. On the first write after upgrading from a pre-4.0 version, LCM scans for an untagged user at the old `user_id == slot` position; if found, it adopts that user (preserving its credentials) and rewrites its name to the new tagged form. No PIN re-entry needed.
 
 UC locks are unchanged by this — they have no user name field to tag.
 
@@ -33,8 +33,8 @@ LCM uses the Z-Wave JS unified `access_control` API (introduced in node-zwave-js
 
 | Operation | Supported | Notes |
 |-----------|-----------|-------|
-| Set PIN | ✅ | Via Z-Wave JS `set_lock_usercode` service |
-| Clear PIN | ✅ | Via Z-Wave JS `clear_lock_usercode` service |
+| Set PIN | ✅ | Via the Z-Wave JS driver's unified `access_control` API |
+| Clear PIN | ✅ | Via the Z-Wave JS driver's unified `access_control` API |
 | Read PIN | Varies | Some locks return actual PINs, others mask them |
 | Push updates | ✅ | Real-time notifications for code changes and usage |
 | Code slot events | ✅ | Reports which code was used to unlock |
@@ -59,7 +59,7 @@ Check that the Z-Wave JS integration is loaded and the lock entity is available.
 
 ### "Code rejected" errors
 
-The lock rejected the PIN. Common causes: PIN too short/long for the lock, duplicate PIN already on another slot, or the slot is firmware-disabled.
+The lock rejected the PIN. Common causes: duplicate PIN already on another slot, or the slot is firmware-disabled. (Out-of-range PIN lengths are normally caught before reaching the lock — LCM limits the PIN field to the lock's advertised length bounds.)
 
 ### Masked PINs showing as "unknown"
 

@@ -29,13 +29,13 @@ condition entity produces incorrect behavior.
 **Using scheduler-component with LCM anyway:**
 
 scheduler-component *can* be used alongside LCM by skipping LCM's condition entity
-system entirely and instead having scheduler-component **drive the slot's Enabled
+system entirely and instead having scheduler-component **drive the user's Enabled
 switch directly**. Each timeslot in scheduler-component specifies free-form `actions`
 (a list of HA service calls), so you can configure a schedule whose action calls
-`switch.turn_on` on the slot's Enabled switch at the window start and
+`switch.turn_on` on the user's Enabled switch at the window start and
 `switch.turn_off` at the window stop. Any gating logic — day-of-week, presence,
 device state — lives inside scheduler-component's own `weekdays` / `conditions`
-config. From LCM's perspective the slot simply gets enabled and disabled like any
+config. From LCM's perspective the user simply gets enabled and disabled like any
 other switch toggle; LCM never sees the scheduler entity at all.
 
 **What to use instead (if you want LCM condition entities):**

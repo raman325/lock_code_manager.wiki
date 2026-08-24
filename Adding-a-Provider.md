@@ -16,8 +16,8 @@ Before starting:
 
 LCM providers split into two flavors based on the lock's user model. Choose the one that matches your lock:
 
-- **Slot-only** — the lock indexes credentials by slot directly with no user concept (Z-Wave UC, ZHA, Zigbee2MQTT, Virtual), OR the lock's "user" is just the credential's friendly name (Akuvox, Schlage). The provider implements `async_set_credential`, `async_delete_credential`, `async_get_users`. The base seam writes credentials directly; the `user_id` parameter in `async_set_credential` is ignored.
-- **Native-user** — the lock has a real user record that owns one or more credentials (Matter, Z-Wave User Credential CC). The provider additionally implements `async_set_user`, `async_delete_user`, `async_get_capabilities`. The base seam runs a user-first lifecycle: create-or-find the user (via `lcm:<slot>:<name>` tag), then write the credential under it.
+- **Slot-only** — the lock indexes credentials by slot directly with no user concept (ZHA, Zigbee2MQTT, Virtual), OR the lock's "user" is just the credential's friendly name (Akuvox, Schlage). The provider implements `async_set_credential`, `async_delete_credential`, `async_get_users`. The base seam writes credentials directly; the `user_id` parameter in `async_set_credential` is ignored.
+- **Native-user** — the lock has a real user record that owns one or more credentials (Matter, Z-Wave). The provider additionally implements `async_set_user`, `async_delete_user`, `async_get_capabilities`. The base seam runs a user-first lifecycle: create-or-find the user (via `lcm:<slot>:<name>` tag), then write the credential under it. A native-user provider can still serve lock models without user records: the base gates the user lifecycle on `async_get_capabilities` (`supports_user_management` and `max_user_name_length`), which is how the single Z-Wave provider covers both User Code CC and User Credential CC locks.
 
 This tutorial covers the slot-only path first, then adds the native-user extensions.
 
@@ -31,12 +31,13 @@ Create a new file in `custom_components/lock_code_manager/providers/`:
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 import logging
 from typing import Literal
 
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
 
 from ..domain.credentials import (
@@ -44,6 +45,7 @@ from ..domain.credentials import (
     CredentialRef,
     CredentialType,
     User,
+    WriteResult,
     user_from_slot,
 )
 from ..domain.exceptions import (
@@ -101,30 +103,31 @@ def supports_push(self) -> bool:
 
 @property
 def supports_native_users(self) -> bool:
-    """Return True for locks with a real user record (Matter, Z-Wave U3C)."""
+    """Return True for locks with a real user record (Matter, Z-Wave)."""
     return False  # slot-only path; see "Native-User Extension" below
 ```
 
 ## Step 3: Implement Connection Check
 
-```python
-def is_integration_connected(self) -> bool:
-    """Return whether the integration is reachable."""
-    # Option A: check config entry state
-    if self.lock_config_entry:
-        return self.lock_config_entry.state == ConfigEntryState.LOADED
+The base default checks `lock_config_entry.state == ConfigEntryState.LOADED`. Override only when your integration has a better signal (or when the lock has no config entry, in which case the base default raises and you must override):
 
-    # Option B: check the entity state
-    state = self.hass.states.get(self.lock.entity_id)
-    return state is not None and state.state not in ("unavailable", "unknown")
+```python
+async def async_is_integration_connected(self) -> bool:
+    """Return whether the integration is reachable."""
+    # Ask the integration's own client/gateway object — the ZHA provider
+    # looks the device up through the gateway, and the Z-Wave JS provider
+    # asks the client whether it is connected and ready.
+    return self._client is not None and self._client.connected
 ```
 
 ## Step 4: Implement Read
 
 Return the lock's current users and credentials as `list[User]`. Slot-only providers synthesize a single-credential user per occupied slot via `user_from_slot`.
 
+The `slots` parameter scopes which credential indices to report on; `None` means the slots LCM manages (`self.managed_slots`). A provider that must ask the lock about one index per round trip MUST honor it; a provider that reads the whole lock in one call may ignore it (the result is allowed to exceed the scope).
+
 ```python
-async def async_get_users(self) -> list[User]:
+async def async_get_users(self, slots: Collection[int] | None = None) -> list[User]:
     """Read credential state from the device.
 
     Slot-only path: synthesize one user per occupied slot. The base
@@ -160,8 +163,8 @@ async def async_set_credential(
     *,
     name: str | None,
     source: Literal["sync", "direct"],
-) -> bool:
-    """Write a PIN to a slot; return whether the lock changed.
+) -> WriteResult:
+    """Write a PIN to a slot; return the write outcome.
 
     Slot-only: user_id is ignored; address by credential.slot.
     """
@@ -183,10 +186,10 @@ async def async_set_credential(
             lock_entity_id=self.lock.entity_id,
             reason=str(err),
         ) from err
-    return True
+    return WriteResult.CONFIRMED
 ```
 
-Return `True` if the value changed, `False` if it was already set. When the integration doesn't tell you (write-only locks), return `True` — the seam uses this to drive a coordinator refresh.
+Return `WriteResult.CONFIRMED` when the lock acknowledged the write, `WriteResult.NO_CHANGE` if the value was already set, and `WriteResult.OPTIMISTIC` when the result is ambiguous (write-only/masked locks: the write may have landed but is unconfirmed). The outcome drives the coordinator refresh and the verified/unverified slot lifecycle.
 
 ### `async_delete_credential`
 
@@ -225,43 +228,35 @@ async def async_hard_refresh_codes(self) -> dict[int, SlotCredential]:
 
 ## Step 7: Add Push Support (Optional)
 
-If the integration emits real-time events:
+If the integration emits real-time events, override `setup_push_subscription` and `teardown_push_subscription`. (The base's `subscribe_push_updates` / `unsubscribe_push_updates` are final wrappers that call these and handle errors — don't override those.)
 
 ```python
 @property
 def supports_push(self) -> bool:
     return True
 
-@dataclass(repr=False, eq=False)
-class SmartLockLock(BaseLock):
-    # ...existing fields...
-    _event_unsub: Callable[[], None] | None = field(init=False, default=None)
+@callback
+def setup_push_subscription(self) -> None:
+    """Subscribe to real-time updates. Must be idempotent. Raise on failure."""
+    if self._push_unsubs:
+        return
 
     @callback
-    def subscribe_push_updates(self) -> None:
-        """Subscribe to real-time updates. Must be idempotent."""
-        if self._event_unsub is not None:
-            return
+    def on_code_changed(event_data) -> None:
+        slot = event_data["slot"]
+        state = (
+            SlotCredential.known(event_data["pin"])
+            if event_data.get("pin")
+            else SlotCredential.empty()
+        )
+        self._push_credential_update(slot, state)
 
-        @callback
-        def on_code_changed(event_data) -> None:
-            slot = event_data["slot"]
-            state = (
-                SlotCredential.known(event_data["pin"])
-                if event_data.get("pin")
-                else SlotCredential.empty()
-            )
-            if self.coordinator:
-                self.coordinator.push_update({slot: state})
+    self._register_push_unsub(self._device.subscribe(on_code_changed))
 
-        self._event_unsub = self._device.subscribe(on_code_changed)
-
-    @callback
-    def unsubscribe_push_updates(self) -> None:
-        """Unsubscribe. Must be idempotent."""
-        if self._event_unsub:
-            self._event_unsub()
-            self._event_unsub = None
+@callback
+def teardown_push_subscription(self) -> None:
+    """Unsubscribe. Must be idempotent."""
+    self._clear_push_unsubs()
 ```
 
 For locks that report which code was used to unlock, also fire LCM events for automations:
@@ -283,7 +278,7 @@ def _handle_lock_event(self, event_data) -> None:
 Add your provider to the registry in `providers/__init__.py`:
 
 ```python
-"""Integrations module."""
+"""Lock provider implementations."""
 
 from __future__ import annotations
 
@@ -291,17 +286,21 @@ from ._base import BaseLock
 from .smartlock import SmartLockLock  # add the import
 from .virtual import VirtualLock
 from .zwave_js import ZWaveJSLock
+# ...other existing imports...
 
 INTEGRATIONS_CLASS_MAP: dict[str, type[BaseLock]] = {
     "smartlock": SmartLockLock,  # add the mapping
     "virtual": VirtualLock,
     "zwave_js": ZWaveJSLock,
+    # ...other existing entries...
 }
 ```
 
 ## Native-User Extension (for Matter-class locks)
 
 If your lock has a real user record that owns credentials, set `supports_native_users = True` and add three more primitives.
+
+If the lock allocates its own credential index (Matter picks the next free index) rather than addressing credentials by the LCM slot number verbatim, also override `credential_index_follows_slot` to return `False`. That property defaults to `True` and gates the base's slot-within-capacity check and free-slot allocation: when the index is auto-allocated, the slot number is LCM-side bookkeeping with no device-side bound.
 
 ### `async_get_capabilities`
 
@@ -417,7 +416,7 @@ async def async_delete_user(self, user_id: int) -> None:
 
 ### Slot teardown hook
 
-When a slot is removed from LCM config, the base seam calls `async_release_managed_slot(slot)`. Native-user providers override to release the persistent user anchor:
+When a user is removed from LCM config (or a lock is dropped from a user), the base seam calls `async_release_managed_slot(slot)` for the freed slot. The default implementation clears the credential, which is all a slot-only provider needs. Native-user providers override it to delete the persistent user anchor instead — the lock protocol's cascade removes the user's credentials, so don't also clear:
 
 ```python
 async def async_release_managed_slot(self, slot: int) -> None:
@@ -445,16 +444,16 @@ Wrap in `try/except` so slot teardown doesn't block on lock connectivity.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
-
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 
 from ..domain.credentials import (
     Credential,
     CredentialRef,
     User,
+    WriteResult,
     user_from_slot,
 )
 from ..domain.exceptions import (
@@ -478,12 +477,12 @@ class SmartLockLock(BaseLock):
     def usercode_scan_interval(self) -> timedelta:
         return timedelta(minutes=2)
 
-    def is_integration_connected(self) -> bool:
-        if self.lock_config_entry:
-            return self.lock_config_entry.state == ConfigEntryState.LOADED
-        return True
+    # async_is_integration_connected: base default (config entry LOADED)
+    # is fine here; override only for a better signal.
 
-    async def async_get_users(self) -> list[User]:
+    async def async_get_users(
+        self, slots: Collection[int] | None = None
+    ) -> list[User]:
         try:
             codes = await self._fetch_codes_from_device()
         except Exception as err:
@@ -504,7 +503,7 @@ class SmartLockLock(BaseLock):
         *,
         name: str | None,
         source: Literal["sync", "direct"],
-    ) -> bool:
+    ) -> WriteResult:
         try:
             await self._set_code_on_device(credential.slot, pin)
         except DuplicatePinError as err:
@@ -514,7 +513,7 @@ class SmartLockLock(BaseLock):
             ) from err
         except Exception as err:
             raise LockDisconnected(str(err)) from err
-        return True
+        return WriteResult.CONFIRMED
 
     async def async_delete_credential(self, ref: CredentialRef) -> bool:
         try:
@@ -545,7 +544,7 @@ Create `tests/providers/smartlock/test_provider.py`. Mirror the structure of an 
 Key fixtures to exercise:
 
 - `async_get_users()` returns the expected `User` list given seeded device state
-- `async_set_credential()` calls the integration's API with the right slot + pin and returns `True`
+- `async_set_credential()` calls the integration's API with the right slot + pin and returns `WriteResult.CONFIRMED`
 - `async_delete_credential()` calls the integration's API and returns `True`
 - Exception mapping: device errors become `LockDisconnected`, duplicate-pin errors become `DuplicateCodeError`, rejections become `CodeRejectedError`
 - For native-user: `async_set_user()` does find-or-create-by-tag; legacy adoption picks up the pre-upgrade user; legacy pass skips users tagged for other slots
@@ -553,9 +552,9 @@ Key fixtures to exercise:
 ### Manual testing
 
 1. Restart Home Assistant after registering the provider.
-2. Configure LCM with a lock using your integration.
+2. Configure LCM with a lock using your integration and add a user with a PIN.
 3. Verify:
-   - Codes can be set and cleared from LCM
+   - The user's PIN reaches the lock, and clears when the user is disabled or removed
    - The code sensor shows correct values (or "unreadable" for write-only locks)
    - Sync status updates correctly
    - For native-user providers: lock-side users carry `lcm:<slot>:<name>` tags
@@ -568,7 +567,7 @@ Key fixtures to exercise:
 
 **Codes not syncing**: verify `async_get_users()` returns valid `User` objects with `pin_credentials` populated. Check that `async_set_credential()` actually writes to the device. Enable debug logging.
 
-**Push updates not arriving**: ensure `supports_push` returns `True`. Verify `subscribe_push_updates()` is called (the base seam calls it in `async_setup`). Check that `coordinator.push_update({slot: SlotCredential})` is called with the right slot.
+**Push updates not arriving**: ensure `supports_push` returns `True`. Verify `setup_push_subscription()` runs (the base seam calls it, via `subscribe_push_updates()`, during provider setup and on reconnect). Check that `self._push_credential_update(slot, SlotCredential)` is called with the right slot.
 
 **For native-user providers, the wrong slot is reported on push**: under the user-tag identity model, the lock's user_id and credential_index may differ from the LCM slot. The push handler must resolve the LCM slot via `parse_tag` on the owning user's name, not from lock-side indices. See the Matter provider's `_dispatch_lock_user_change` for the canonical pattern.
 

@@ -25,7 +25,7 @@ Displays a single Lock Code Manager user with inline editing of name/PIN/enabled
 
 ### Features
 
-- Inline editing of the slot name, PIN, and enabled toggle (no need to dive into the integration's options page).
+- Inline editing of the user's name, PIN, and enabled toggle (no need to dive into the integration's options page).
 - Real-time updates: name, PIN, and condition entity changes pushed live over a WebSocket subscription.
 - Status badges at the card header: active, inactive, disabled, pending sync, suspended.
 - *Conditions* section showing the configured condition entity (calendar, schedule, binary_sensor, etc.) with a *Wire condition entity* dialog for adding one inline.

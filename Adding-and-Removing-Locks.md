@@ -1,6 +1,6 @@
 # Adding and Removing Locks
 
-Each Lock Code Manager config entry manages a set of locks and a set of slots. The slot configuration applies to **every** lock in the entry, so adding or removing a lock changes which locks the entry's slots are synced to — it does not change the slot configuration itself.
+Each Lock Code Manager config entry manages a set of locks and a set of users. The user configuration applies to **every** lock in the entry, so adding or removing a lock changes which locks the entry's users are synced to — it does not change the user configuration itself.
 
 All of the flows below start from **Settings → Devices & Services → Lock Code Manager**, then selecting the config entry.
 
@@ -10,7 +10,7 @@ All of the flows below start from **Settings → Devices & Services → Lock Cod
 2. Add the lock to the **Locks** selector.
 3. Submit.
 
-If the new lock already has codes programmed in slots that LCM will manage, a confirmation step lists them before anything is overwritten. Review it carefully — once confirmed, LCM will sync its configured slot values onto the lock.
+If the new lock already has codes programmed in slots that LCM will manage, a confirmation step lists them before anything is overwritten. Review it carefully — once confirmed, LCM will sync its configured users' PINs onto the lock.
 
 ## Removing a lock
 
@@ -18,9 +18,9 @@ If the new lock already has codes programmed in slots that LCM will manage, a co
 2. Remove the lock from the **Locks** selector.
 3. Submit.
 
-LCM removes the entities it created for that lock and unlinks the lock's device from the config entry. The slot configuration is untouched and continues to apply to the remaining locks.
+LCM removes the entities it created for that lock and unlinks the lock's device from the config entry. The user configuration is untouched and continues to apply to the remaining locks.
 
-> **⚠️ PINs are not cleared from the lock.** Removing a lock only stops LCM from managing it — any codes LCM programmed remain active on the physical lock. If you want them gone, disable the relevant slots (or clear the PINs) **first**, wait for the lock to sync, and then remove the lock from the entry.
+> **⚠️ PINs are not cleared from the lock.** Removing a lock only stops LCM from managing it — any codes LCM programmed remain active on the physical lock. If you want them gone, disable the relevant users (or clear their PINs) **first**, wait for the lock to sync, and then remove the lock from the entry.
 
 ## Recovering when a lock entity was deleted outside LCM
 

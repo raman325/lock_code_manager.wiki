@@ -4,7 +4,7 @@ Lock Code Manager supports Schlage WiFi locks (Encode, Encode Plus) via the [Sch
 
 ## How It Works
 
-Schlage locks manage codes by name. Lock Code Manager tags each code with `lcm:<slot>:` in the name to track which codes it manages. For example, a code named "Guest" on slot 3 becomes `lcm:3:Guest`.
+Schlage locks manage codes by name. Lock Code Manager tags each code with `lcm:<slot>:` in the name to track which codes it manages. For example, an LCM user named "Guest" whose internal slot number is 3 appears on the lock as `lcm:3:Guest`.
 
 > **Format change in 4.0.0**: Earlier versions used the `[LCM:<slot>] <name>` tag format. LCM still recognizes the old format on read, and rewrites each code to the new canonical `lcm:<slot>:<name>` form on the next write that touches it (set PIN, name change, etc.). Codes LCM doesn't touch after upgrading stay in the old format and continue to work.
 
@@ -49,4 +49,4 @@ LCM tags codes with `lcm:<slot>:` prefixes (and recognizes the legacy `[LCM:<slo
 
 ### "Duplicate PIN value" errors
 
-Schlage does not allow the same PIN on multiple codes. Ensure each LCM slot has a unique PIN.
+Schlage does not allow the same PIN on multiple codes. Ensure each LCM user has a unique PIN.

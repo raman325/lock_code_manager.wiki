@@ -11,7 +11,7 @@ Welcome to the Lock Code Manager wiki!
 
 - [[Add-a-UI-for-lock-code-management]] - Overview and decision guide for the dashboard, strategies, and cards
 - [[UI-Strategies]] - Dashboard, view, and section strategies (let LCM generate UI from your config)
-- [[Custom-Cards]] - Slot card and lock-codes card (compose your own dashboard)
+- [[Custom-Cards]] - User card and lock-codes card (compose your own dashboard)
 
 ## Features
 

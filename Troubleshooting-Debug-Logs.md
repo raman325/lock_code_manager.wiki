@@ -1,6 +1,6 @@
 # Troubleshooting: Debug Logs
 
-Debug logs capture the detailed decision-making inside Lock Code Manager — when codes are set/cleared, why a slot was enabled/disabled, and how entity states are evaluated. They are essential for diagnosing issues.
+Debug logs capture the detailed decision-making inside Lock Code Manager — when codes are set/cleared, why a user's code was enabled/disabled, and how entity states are evaluated. They are essential for diagnosing issues.
 
 ## Enabling Debug Logging
 

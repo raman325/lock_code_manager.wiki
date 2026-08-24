@@ -57,24 +57,23 @@ See [[Provider State Management]] for details on update modes.
 
 The coordinator manages the state of usercodes and notifies entities when data changes. It:
 
-- Calls the provider's `get_usercodes()` method to fetch current state
+- Calls the provider's `async_get_usercodes()` method to fetch current state
 - Receives push updates from providers that support real-time events
 - Runs periodic drift detection to catch out-of-band changes
 - Handles connection state and retry logic
 
 ### Entities
 
-Lock Code Manager creates entities for each configured slot:
+Lock Code Manager creates entities for each configured user, grouped under a device named after the user:
 
 | Entity Type | Purpose |
 | ----------- | ------- |
-| `switch` | Enable/disable the code slot |
-| `text` | Name for the code slot |
-| `text` | PIN value for the code slot |
+| `switch` | Enable/disable the user's code |
+| `text` | The user's name |
+| `text` | The user's PIN value |
 | `binary_sensor` | Whether the code is active (enabled + conditions met) |
 | `binary_sensor` | Per-lock sync status |
 | `sensor` | Current code on the lock |
-| `number` | Number of uses remaining (if configured) |
 | `event` | PIN usage events |
 
 ## Development Guides
