@@ -42,6 +42,7 @@
 
 **Supported Integrations**
 - [[Akuvox|Akuvox-integration]]
+- [[External Keypads|External-Keypads]]
 - [[Matter|Matter-integration]]
 - [[Schlage|Schlage-integration]]
 - [[Virtual|Virtual-integration]]

@@ -47,6 +47,7 @@ Welcome to the Lock Code Manager wiki!
 ## Supported Integrations
 
 - [[Akuvox-integration]] - Akuvox smart locks and intercoms
+- [[External-Keypads]] - check and record codes entered at ESPHome keypads and other readers
 - [[Matter-integration]] - Matter-compatible locks
 - [[Schlage-integration]] - Schlage WiFi locks
 - [[Virtual-integration]] - Virtual locks for testing
