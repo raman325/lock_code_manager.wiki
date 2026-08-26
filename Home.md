@@ -50,7 +50,7 @@ Welcome to the Lock Code Manager wiki!
 - [[External-Keypads]] - check and record codes entered at ESPHome keypads and other readers
 - [[Matter-integration]] - Matter-compatible locks
 - [[Schlage-integration]] - Schlage WiFi locks
-- [[Virtual-integration]] - Virtual locks for testing
+- [[Virtual-integration]] - Virtual locks: a credential store, and a way to try LCM without a real lock
 - [[Z-Wave-integration]] - Z-Wave locks
 - [[Z-Wave JS UI (MQTT)|Z-Wave-JS-UI-(MQTT)]] - Z-Wave locks bridged via zwave-js-ui's MQTT gateway
 - [[ZHA-integration]] - Zigbee Home Automation locks
