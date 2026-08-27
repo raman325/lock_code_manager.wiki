@@ -5,6 +5,8 @@ Welcome to the Lock Code Manager wiki!
 ## Getting Started
 
 - [[Configuration-Structure]] - YAML configuration format
+- [[Adding-and-Removing-Locks]] - Add, remove and replace the locks a configuration manages
+- [[Upgrading-to-5.0]] - What changed when configuration became user-centric, and how to upgrade safely
 - [[Migrating-from-keymaster]] - Step-by-step guide for switching from keymaster to LCM
 
 ## UI
@@ -15,8 +17,9 @@ Welcome to the Lock Code Manager wiki!
 
 ## Features
 
-- [[Services-and-Actions]] - All registered actions: set/clear PINs, manage condition entities, generate random PINs
-- [[Blueprints]] - Usage limiting, calendar-driven PINs, and more
+- [[Managing-Guests-and-Rentals]] - Patterns and paste-able recipes for guest codes that come and go
+- [[Services-and-Actions]] - All registered actions: add and remove users, set/clear PINs, check a code entered elsewhere, generate random PINs
+- [[Blueprints]] - Usage limiting, calendar-driven PINs, acting on any credential use, and more
 - [[Tracking-lock-state-change-events]] - Listen for lock events in automations
 - [[Using-Condition-Entities]] - Control PIN access with calendars, schedules, and more
 - [[Unsupported-Condition-Entity-Integrations]] - Condition entities that don't work with LCM
@@ -24,6 +27,7 @@ Welcome to the Lock Code Manager wiki!
 ## Advanced
 
 - [[Advanced-Usage]] - Managing multiple config entries and automation tips
+- [[Architecture]] - How providers, coordinators and the config entry fit together
 
 ## Development
 
@@ -40,6 +44,7 @@ Welcome to the Lock Code Manager wiki!
 
 ## FAQ
 
+- [[Rekeying your locks|Tutorial-‐-Instructions,-How-to-get-your-Keys-Matched-for-Smart-Locks,-What-do-know.]] - Getting your physical keys matched across locks
 - [[PIN-Codes-Visible-in-Activity-Log]] - Why PINs are visible in the device activity log
 - [[Why-is-'x'-not-supported?-Will-it-be-supported-in-the-future?]]
 - [[Unsupported-Integrations]] - Lock integrations that cannot currently be supported
@@ -47,7 +52,7 @@ Welcome to the Lock Code Manager wiki!
 ## Supported Integrations
 
 - [[Akuvox-integration]] - Akuvox smart locks and intercoms
-- [[External-Keypads]] - check and record codes entered at ESPHome keypads and other readers
+- [[External-Keypads]] - Check and record codes entered at ESPHome keypads and other readers — no lock required
 - [[Matter-integration]] - Matter-compatible locks
 - [[Schlage-integration]] - Schlage WiFi locks
 - [[Virtual-integration]] - Virtual locks: a credential store, and a way to try LCM without a real lock
