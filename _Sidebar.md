@@ -7,9 +7,9 @@
 - [[Migrating from keymaster|Migrating-from-keymaster]]
 
 **UI**
-- [[Add a UI for lock code management|Add-a-UI-for-lock-code-management]] — overview & decision guide
-- [[UI Strategies|UI-Strategies]]
-- [[Custom Cards|Custom-Cards]]
+- [[Add a UI for lock code management|Add-a-UI-for-lock-code-management]]
+  - [[UI Strategies|UI-Strategies]]
+  - [[Custom Cards|Custom-Cards]]
 
 **Features**
 - [[Managing Guests and Rentals|Managing-Guests-and-Rentals]]
