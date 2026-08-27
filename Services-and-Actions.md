@@ -1,6 +1,8 @@
 # Services and Actions
 
-Lock Code Manager registers twelve services (now called **actions** in modern Home Assistant). Nine act on a lock or a config entry directly; three return data (a validity answer, a generated PIN, a deobfuscated log).
+Lock Code Manager registers sixteen services (now called **actions** in modern Home Assistant). Thirteen act on a lock or a config entry directly; three return data (a validity answer, a generated PIN, a deobfuscated log).
+
+The actions that concern one person address them **by name**. That is deliberate: entity IDs are derived from the name, so an automation holding one breaks when somebody is renamed — and a slot number is worse, because it stays valid and comes to address whoever occupies that slot next.
 
 | Action | What it does |
 |---|---|
@@ -10,8 +12,12 @@ Lock Code Manager registers twelve services (now called **actions** in modern Ho
 | [`lock_code_manager.clear_credential`](#clear_credential) | Remove one of a person's credentials, and disable them. |
 | [`lock_code_manager.set_usercode`](#set_usercode) | *Deprecated.* Write a PIN to a single slot on a managed lock, bypassing slot configuration. |
 | [`lock_code_manager.clear_usercode`](#clear_usercode) | *Deprecated.* Clear a single slot on a managed lock, bypassing slot configuration. |
-| [`lock_code_manager.set_slot_condition`](#set_slot_condition) | Attach a condition entity (calendar, schedule, etc.) to a slot. |
-| [`lock_code_manager.clear_slot_condition`](#clear_slot_condition) | Remove the condition entity from a slot. |
+| [`lock_code_manager.enable_user`](#enable_user) | Turn a person on, so their credential is written to the locks. |
+| [`lock_code_manager.disable_user`](#disable_user) | Turn a person off, keeping their credential in the configuration. |
+| [`lock_code_manager.set_condition`](#set_condition) | Attach a condition entity (calendar, schedule, etc.) to a person. |
+| [`lock_code_manager.clear_condition`](#clear_condition) | Remove a person's condition entity. |
+| [`lock_code_manager.set_slot_condition`](#set_slot_condition) | *Deprecated.* Attach a condition entity to a slot number. |
+| [`lock_code_manager.clear_slot_condition`](#clear_slot_condition) | *Deprecated.* Remove the condition entity from a slot number. |
 | [`lock_code_manager.use_credential`](#use_credential) | Check a code entered outside Home Assistant's reach against a config entry's users, and record the use. |
 | [`lock_code_manager.hard_refresh_usercodes`](#hard_refresh_usercodes) | Re-query the lock for all stored PINs (provider-dependent). |
 | [`lock_code_manager.generate_pin`](#generate_pin) | Return a cryptographically random PIN that passes safety filtering. |
@@ -183,7 +189,81 @@ data:
 
 ---
 
+## enable_user
+
+Turn a person on, so their credential is written to the entry's locks.
+
+**Refused if they hold no credential** — enabling somebody with nothing to present would advertise them as able to get in while holding nothing. Give them a credential first with [`set_credential`](#set_credential), or set it and enable in one call with its `enable_if_disabled` field.
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `config_entry_id` | one of | string | The config entry the person belongs to. |
+| `config_entry_title` | one of | string | The same entry, named by its title. |
+| `name` | yes | string | The person. Matched ignoring case and surrounding whitespace. |
+
+```yaml
+action: lock_code_manager.enable_user
+data:
+  config_entry_title: All Locks
+  name: Sarah Chen
+```
+
+---
+
+## disable_user
+
+Turn a person off and clear their credential from the entry's locks.
+
+**Their credential stays in the configuration**, so enabling them again restores it — nobody has to remember what the code was. To remove the person altogether, use [`delete_user`](#delete_user); to remove just the credential, [`clear_credential`](#clear_credential).
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `config_entry_id` | one of | string | The config entry the person belongs to. |
+| `config_entry_title` | one of | string | The same entry, named by its title. |
+| `name` | yes | string | The person. Matched ignoring case and surrounding whitespace. |
+
+---
+
+## set_condition
+
+Attach a condition entity to a person: their credential works while the condition is on. See [[Using Condition Entities|Using-Condition-Entities]].
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `config_entry_id` | one of | string | The config entry the person belongs to. |
+| `config_entry_title` | one of | string | The same entry, named by its title. |
+| `name` | yes | string | The person. Matched ignoring case and surrounding whitespace. |
+| `entity_id` | yes | entity | The calendar, schedule, switch, input boolean or binary sensor that gates this person. |
+
+**Errors:** `ServiceValidationError` if the condition entity does not exist, or comes from an integration that cannot be used as a condition.
+
+```yaml
+action: lock_code_manager.set_condition
+data:
+  config_entry_title: All Locks
+  name: Sarah Chen
+  entity_id: calendar.bookings
+```
+
+---
+
+## clear_condition
+
+Detach a person's condition entity, so their credential always applies.
+
+**This does not disable them** — a person with no condition is simply one whose credential is always in force.
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `config_entry_id` | one of | string | The config entry the person belongs to. |
+| `config_entry_title` | one of | string | The same entry, named by its title. |
+| `name` | yes | string | The person. Matched ignoring case and surrounding whitespace. |
+
+---
+
 ## set_slot_condition
+
+> **Deprecated — use [`set_condition`](#set_condition) instead.** This names a slot number, which is internal bookkeeping: an automation holding one goes on addressing that number after somebody else comes to occupy it. It still works and now logs a warning. It will be removed in a future major version.
 
 Attach a condition entity to a slot. The slot becomes active only while the condition entity is in the `on` state (for calendars, this means an event is in progress). This is the action invoked by the *Wire condition entity* dialog on the slot card.
 
@@ -208,6 +288,8 @@ data:
 ---
 
 ## clear_slot_condition
+
+> **Deprecated — use [`clear_condition`](#clear_condition) instead.** This names a slot number, which is internal bookkeeping: an automation holding one goes on addressing that number after somebody else comes to occupy it. It still works and now logs a warning. It will be removed in a future major version.
 
 Remove the condition entity from a slot. After this runs, the slot's active state is governed solely by its own enabled/disabled toggle.
 
