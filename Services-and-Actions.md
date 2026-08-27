@@ -1,13 +1,15 @@
 # Services and Actions
 
-Lock Code Manager registers ten services (now called **actions** in modern Home Assistant). Seven act on a lock or a config entry directly; three return data (a validity answer, a generated PIN, a deobfuscated log).
+Lock Code Manager registers twelve services (now called **actions** in modern Home Assistant). Nine act on a lock or a config entry directly; three return data (a validity answer, a generated PIN, a deobfuscated log).
 
 | Action | What it does |
 |---|---|
 | [`lock_code_manager.add_user`](#add_user) | Add a user to a config entry, on a slot number chosen by reading the locks. |
 | [`lock_code_manager.delete_user`](#delete_user) | Remove a user, clearing their credential from the locks by default. |
-| [`lock_code_manager.set_usercode`](#set_usercode) | Write a PIN to a single slot on a managed lock, bypassing slot configuration. |
-| [`lock_code_manager.clear_usercode`](#clear_usercode) | Clear a single slot on a managed lock, bypassing slot configuration. |
+| [`lock_code_manager.set_credential`](#set_credential) | Set one of a person's credentials, stored in the configuration and synced to every lock. |
+| [`lock_code_manager.clear_credential`](#clear_credential) | Remove one of a person's credentials, and disable them. |
+| [`lock_code_manager.set_usercode`](#set_usercode) | *Deprecated.* Write a PIN to a single slot on a managed lock, bypassing slot configuration. |
+| [`lock_code_manager.clear_usercode`](#clear_usercode) | *Deprecated.* Clear a single slot on a managed lock, bypassing slot configuration. |
 | [`lock_code_manager.set_slot_condition`](#set_slot_condition) | Attach a condition entity (calendar, schedule, etc.) to a slot. |
 | [`lock_code_manager.clear_slot_condition`](#clear_slot_condition) | Remove the condition entity from a slot. |
 | [`lock_code_manager.use_credential`](#use_credential) | Check a code entered outside Home Assistant's reach against a config entry's users, and record the use. |
@@ -75,7 +77,67 @@ data:
 
 ---
 
+## set_credential
+
+Set one of a person's credentials in a config entry. Unlike [`set_usercode`](#set_usercode), this addresses the **user**, and the credential lands in the configuration — so it is synced to every lock in the entry and managed like any other, rather than looking like a code somebody programmed by hand.
+
+The name is matched the way a user is recognised everywhere else: ignoring case and surrounding whitespace. `"  sarah chen "` finds `Sarah Chen`.
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `config_entry_id` | one of | string | The config entry the person belongs to. |
+| `config_entry_title` | one of | string | The same entry, named by its title. |
+| `name` | yes | string | The person. Matched ignoring case and surrounding whitespace. |
+| `credential_type` | yes | select | Which kind. Only `pin` can be stored today; the others are refused with a message saying so. |
+| `value` | yes | string | The credential itself. Surrounding whitespace is stripped. |
+| `enable_if_disabled` | no | boolean | Turn the person on once the credential is set. Defaults to `false`. Never disables anybody. |
+
+**Errors:** `ServiceValidationError` if no user of that name is in the entry, if they hold no slot, or if the credential type is one Lock Code Manager cannot store.
+
+```yaml
+action: lock_code_manager.set_credential
+data:
+  config_entry_title: All Locks
+  name: Sarah Chen
+  credential_type: pin
+  value: "9482"
+  enable_if_disabled: true
+```
+
+> **Why `enable_if_disabled` is off by default.** Clearing a credential disables the person, so setting one on somebody cleared earlier would otherwise leave a code that is present but inert. Giving a user a credential and letting them in are different decisions, so you have to ask for the second one.
+
+---
+
+## clear_credential
+
+Remove one of a person's credentials from the configuration and from every lock in the entry.
+
+**This also disables the person** — the same thing emptying their PIN on the dashboard does. A user with no credential who still read as enabled would be advertised as able to get in while holding nothing anybody could present.
+
+The credential type is named rather than assumed because one person may eventually hold more than one kind, and clearing a PIN must not take a tag with it.
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `config_entry_id` | one of | string | The config entry the person belongs to. |
+| `config_entry_title` | one of | string | The same entry, named by its title. |
+| `name` | yes | string | The person. Matched ignoring case and surrounding whitespace. |
+| `credential_type` | yes | select | Which kind to clear. |
+
+```yaml
+action: lock_code_manager.clear_credential
+data:
+  config_entry_title: All Locks
+  name: Sarah Chen
+  credential_type: pin
+```
+
+To remove the person entirely rather than just their credential, use [`delete_user`](#delete_user).
+
+---
+
 ## set_usercode
+
+> **Deprecated — use [`set_credential`](#set_credential) instead.** This writes straight to a device, so the code it sets is one Lock Code Manager does not know about: the sync may clear it back out, and it cannot reach a member whose credentials live here rather than on a lock. It still works and now logs a warning naming its replacement. It will be removed in a future major version.
 
 Write a PIN to a specific slot on a lock that LCM is currently managing. This goes through LCM's internal write path, so it respects the same rate limits, sync bookkeeping, and provider routing as the normal slot-driven flow — but **does not change the slot's configured PIN**. The next time the sync manager reconciles the slot, the configured PIN will be re-applied.
 
@@ -100,6 +162,8 @@ data:
 ---
 
 ## clear_usercode
+
+> **Deprecated — use [`clear_credential`](#clear_credential) instead.** This writes straight to a device, so it clears a slot without telling the configuration, so the sync may write the code straight back. It cannot reach a member whose credentials live here rather than on a lock. It still works and now logs a warning naming its replacement. It will be removed in a future major version.
 
 Clear a single slot on a managed lock through LCM's internal clear path. As with `set_usercode`, this is a low-level operation that **does not change the slot's configuration** — if the slot is enabled and has a PIN configured, the sync manager will write it back on the next reconcile.
 

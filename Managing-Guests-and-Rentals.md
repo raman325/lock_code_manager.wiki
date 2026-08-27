@@ -128,6 +128,26 @@ data:
 
 Those entity IDs never change, so this automation is written once.
 
+You can also address the person by name with
+[`set_credential`](Services-and-Actions#set_credential), which avoids depending
+on entity IDs at all — though for this pattern you would have to rename first
+and then set the PIN under the *new* name, so the entity-driven version above
+stays simpler here. Where it earns its keep is rotating a code for somebody
+whose name is not changing:
+
+```yaml
+action: lock_code_manager.set_credential
+data:
+  config_entry_title: All Locks
+  name: Sarah Chen
+  credential_type: pin
+  value: "{{ generated.pin }}"
+  enable_if_disabled: true
+```
+
+`enable_if_disabled` matters if the code was cleared earlier — clearing disables
+the person, so without it the new PIN would be set but inert.
+
 ### Fully automated from a calendar
 
 If your booking platform publishes a calendar, the [Calendar PIN
