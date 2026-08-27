@@ -30,10 +30,20 @@ Decrements an `input_number` helper each time a code slot PIN is used. When the 
 
 | Input | Description | Default |
 |-------|-------------|---------|
-| **Lock Code Manager config entry** | The LCM config entry that manages your lock(s). | *(required)* |
-| **Code slot number** | The code slot number to monitor (1–999). | *(required)* |
+| **Credential used event entity** | The user's `credential_used` event entity. | *(required)* |
+| **Slot enabled switch** | The user's `enabled` switch, turned off when the counter hits 0. | *(required)* |
 | **Uses counter** | An `input_number` helper that tracks remaining uses. | *(required)* |
+| **Operations that spend a use** | Which uses decrement the counter, by what the device did — `unlock`, `lock`, `unknown`. | `unlock`, `unknown` |
+| **Locks (optional)** | Only count uses against these entities. Empty counts every use. | *(all)* |
 | **Initial uses on re-enable** | When > 0, the counter resets to this value each time the slot is re-enabled. Set to 0 to disable auto-reset. | `0` |
+| **Notification service (optional)** | Notified when uses run out. | *(none)* |
+
+> **Why `lock` is off by default.** Since 5.3.0 a credential that *locks* a door
+> is recorded too. A guest who unlocks with their PIN and locks up behind them
+> with the same PIN would otherwise spend two uses — locking themselves out of a
+> one-use code for being polite. Uses reported through
+> `lock_code_manager.use_credential` are always `unknown`, since nothing told
+> Lock Code Manager what happened next.
 
 > **Note:** This blueprint replaces the built-in *Number of Uses* feature (removed in 2.0) with an `input_number`-based approach. It provides external visibility into the remaining count and allows programmatic reset via automations or the UI.
 
@@ -77,12 +87,25 @@ Your condition template can use these variables:
 | `slot_number` | The resolved slot number |
 | `config_entry_title` | The LCM config entry title |
 | `name_state` | The current name of the code slot |
-| `lock_entity_ids` | List of lock entity IDs managed by this slot |
 
 ### Example Condition Templates
 
 - Allow when event title contains "Guest": `{{ 'Guest' in message }}`
-- Allow only for a specific lock: `{{ 'lock.front_door' in lock_entity_ids }}`
+- Allow only during business hours: `{{ 8 <= now().hour < 18 }}`
+
+> **`lock_entity_ids` was removed in 5.3.0 — check your logs after upgrading.**
+>
+> A condition template still referencing it **fails quietly**: Home Assistant
+> treats an undefined variable as empty rather than an error, so the binary
+> sensor stays available, reads `off`, and **the PIN never activates**. The only
+> signal is a log line — `Template variable warning: 'lock_entity_ids' is
+> undefined when rendering ...`. Nothing else will tell you. Remove the
+> reference to fix the sensor.
+>
+> There is no replacement, and it was not worth keeping: the list was the same
+> for every slot in the config entry, so `{{ 'lock.front_door' in lock_entity_ids }}`
+> could only ever be constantly true or constantly false. A condition entity
+> gates a *user* across every lock in the entry; it cannot gate one lock.
 
 > **Note:** The condition template and calendar attributes are evaluated when the sensor is first loaded and when Home Assistant reloads template entities. For the default `{{ true }}`, the sensor dynamically tracks the calendar on/off state. For conditions that reference event attributes, reload template entities after calendar event changes to re-evaluate.
 

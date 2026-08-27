@@ -20,6 +20,8 @@ If the new lock already has codes programmed in slots that LCM will manage, a co
 
 LCM removes the entities it created for that lock and unlinks the lock's device from the config entry. The user configuration is untouched and continues to apply to the remaining locks.
 
+Since **5.3.0** you may remove **every** lock. An entry with no locks still holds its users, PINs and conditions, and still answers `lock_code_manager.use_credential` — which is what a keypad Lock Code Manager cannot talk to needs. See [[External Keypads|External-Keypads]].
+
 > **⚠️ PINs are not cleared from the lock.** Removing a lock only stops LCM from managing it — any codes LCM programmed remain active on the physical lock. If you want them gone, disable the relevant users (or clear their PINs) **first**, wait for the lock to sync, and then remove the lock from the entry.
 
 ## Recovering when a lock entity was deleted outside LCM

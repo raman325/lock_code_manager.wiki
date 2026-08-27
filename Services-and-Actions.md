@@ -1,6 +1,6 @@
 # Services and Actions
 
-Lock Code Manager registers nine services (now called **actions** in modern Home Assistant). Seven act on a lock or a config entry directly; two are pure helpers that return data (a generated PIN, a deobfuscated log).
+Lock Code Manager registers ten services (now called **actions** in modern Home Assistant). Seven act on a lock or a config entry directly; three return data (a validity answer, a generated PIN, a deobfuscated log).
 
 | Action | What it does |
 |---|---|
@@ -10,6 +10,7 @@ Lock Code Manager registers nine services (now called **actions** in modern Home
 | [`lock_code_manager.clear_usercode`](#clear_usercode) | Clear a single slot on a managed lock, bypassing slot configuration. |
 | [`lock_code_manager.set_slot_condition`](#set_slot_condition) | Attach a condition entity (calendar, schedule, etc.) to a slot. |
 | [`lock_code_manager.clear_slot_condition`](#clear_slot_condition) | Remove the condition entity from a slot. |
+| [`lock_code_manager.use_credential`](#use_credential) | Check a code entered outside Home Assistant's reach against a config entry's users, and record the use. |
 | [`lock_code_manager.hard_refresh_usercodes`](#hard_refresh_usercodes) | Re-query the lock for all stored PINs (provider-dependent). |
 | [`lock_code_manager.generate_pin`](#generate_pin) | Return a cryptographically random PIN that passes safety filtering. |
 | [`lock_code_manager.deobfuscate_log`](#deobfuscate_log) | Reverse `pin#xxxxxxxx` tokens in pasted log text back to plaintext PINs for local debugging. |
@@ -177,6 +178,38 @@ action: lock_code_manager.hard_refresh_usercodes
 target:
   entity_id: lock.front_door
 ```
+
+---
+
+## use_credential
+
+Check a code against a config entry's users and record that the credential was used. **This action opens nothing** — it answers, fires the credential-used event, and returns the verdict. What happens next is the caller's.
+
+It exists for codes entered somewhere Lock Code Manager cannot see: an ESPHome keypad, a Wiegand reader, an intercom. Because the check runs against the same users driving your real locks, one PIN and one schedule cover both — disable a user and their code stops working at the keypad too. See [[External Keypads|External-Keypads]] for device-side recipes.
+
+The entry is named, not a lock: an entry's users are what a code is checked against, and a config entry does not need to manage any locks at all.
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `config_entry_id` | one of | string | The config entry to check against. |
+| `config_entry_title` | one of | string | The config entry's title, if you'd rather name it. |
+| `code` | yes | string | The code that was entered. Whitespace is ignored. |
+| `source` | yes | entity | Where the code was entered. |
+| `target` | yes | entity | What it was used against. Any domain — a lock, a cover, an alarm panel. |
+
+**Returns** (via `response_variable`):
+
+```yaml
+valid: true
+user: "Alice"      # null when invalid
+reason: null       # unknown_code | user_disabled | condition_not_met
+```
+
+A valid code fires `lock_code_manager_credential_used` and records on that user's `credential_used` event entity. An invalid code produces nothing — the response is the whole answer, so react to a rejection from the response rather than from an event.
+
+> **No rate limiting, and no logging of attempts.** Brute-force defence belongs on the device. Don't wire this to untrusted input.
+
+> **Keep the code out of your history.** A keypad that publishes entered codes to an entity puts a cleartext PIN in that entity's state, and the recorder keeps state history — exclude that entity in your `recorder:` config. Lock Code Manager only ever handles the entity *ID*, never publishes its state.
 
 ---
 

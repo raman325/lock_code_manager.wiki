@@ -11,6 +11,18 @@ keypad too.
 Lock Code Manager never opens anything. It answers, records, and fires an event;
 what happens next is yours.
 
+## A keypad-only setup needs no lock
+
+Since **5.3.0**, a configuration can manage no locks at all. Create one, leave the
+lock picker empty, and add your users and PINs as usual — credentials live in the
+configuration, and `use_credential` checks against them. Nothing needs to stand in
+for a lock you don't have.
+
+Earlier versions required at least one lock, and the advice was to add a
+[Virtual](https://github.com/twrecked/hass-virtual) lock as a placeholder. That is
+no longer necessary. An existing entry set up that way keeps working; you can
+remove the Virtual lock from it if it was only ever a placeholder.
+
 ## The action
 
 ```yaml
@@ -29,14 +41,12 @@ what happens next is yours.
 | `user` | the user's name when valid, else `null` |
 | `reason` | `unknown_code`, `user_disabled`, or `condition_not_met` when invalid |
 
-`source` and `target` are both required and may be any entity. If you have no
-natural entity for one, use a template entity as the source and a
-[Virtual](https://github.com/twrecked/hass-virtual) lock as the target — see
-[[Virtual integration|Virtual-integration]]. A keypad-only setup needs a Virtual
-lock anyway, since a config entry requires at least one lock.
+`source` and `target` are both required and may be any entity — a cover, an
+alarm panel, a switch, anything you associate the use with. If you have no natural
+entity for one, a template entity works.
 
-> **Don't name the same entity as both.** A use where `source` and `target` are
-> equal is treated as one the lock observed by itself, and is not recorded again.
+Naming the same entity as both is fine, and is what a lock reporting a code used
+at its own keypad looks like.
 
 `reason` distinguishes a real-but-inactive credential from an unknown one, and
 the action does no rate limiting or logging — so don't wire it to untrusted
@@ -52,13 +62,20 @@ input.
 | `config_entry_id`, `config_entry_title` | which configuration |
 | `source` | where entered |
 | `target` | what it was used against |
+| `credential_type` | the kind of credential — `pin` today |
+| `operation` | what the device did: `lock`, `unlock`, or `unknown` |
+
+`use_credential` always reports `operation: unknown`: it was told a credential was
+used, not what happened next, and Lock Code Manager never actuates anything.
 
 The same event fires when one of your locks reports a code used at its own
 keypad, so a single trigger covers both.
 
-**The user's `credential_used` event entity**, when `target` is a lock in that
-config entry that can record events. Otherwise only the event fires — which is
-normal for a keypad opening something LCM doesn't manage.
+**The user's `credential_used` event entity**, always. It records every use of
+that user's credential whatever the `target` was — a lock, a cover, an alarm
+panel, or something Lock Code Manager knows nothing about. The entity stays
+available even when every lock in the entry is unreachable, so a use reported
+while the locks are down is not lost.
 
 An invalid code produces nothing.
 
@@ -226,7 +243,8 @@ Trigger on `esphome.keypad_code_entered` and pass
 ## Things to know
 
 **PIN length is set by your strictest lock.** Every user's PIN must satisfy every
-lock in the entry, so make `key_collector`'s bounds agree.
+lock in the entry, so make `key_collector`'s bounds agree. A configuration with no
+locks has nothing imposing a length, so any code your keypad can send will do.
 
 **Whitespace is ignored** on both stored PINs and submitted codes.
 
