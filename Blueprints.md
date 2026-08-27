@@ -34,9 +34,9 @@ Decrements an `input_number` helper each time a code slot PIN is used. When the 
 | **Slot enabled switch** | The user's `enabled` switch, turned off when the counter hits 0. | *(required)* |
 | **Uses counter** | An `input_number` helper that tracks remaining uses. | *(required)* |
 | **Operations that spend a use** | Which uses decrement the counter, by what the device did — `unlock`, `lock`, `unknown`. | `unlock`, `unknown` |
-| **Locks (optional)** | Only count uses against these entities. Empty counts every use. | *(all)* |
+| **Locks (optional)** | Restrict to a specific lock or set of locks. Empty counts every use. | *(all)* |
 | **Initial uses on re-enable** | When > 0, the counter resets to this value each time the slot is re-enabled. Set to 0 to disable auto-reset. | `0` |
-| **Notification service (optional)** | Notified when uses run out. | *(none)* |
+| **Notification service (optional)** | A notify entity messaged when uses are exhausted and the slot is disabled. | *(none)* |
 
 > **Why `lock` is off by default.** Since 5.3.0 a credential that *locks* a door
 > is recorded too. A guest who unlocks with their PIN and locks up behind them
@@ -196,6 +196,7 @@ Extracts a PIN from calendar event attributes using a user-provided template and
 | **Calendar entity** | The calendar entity whose events provide PIN codes. | *(required)* |
 | **PIN template** | A Jinja2 template that extracts a PIN from calendar event attributes. Must evaluate to a non-empty string. | *(required)* |
 | **Clear PIN when event ends** | When enabled, the PIN is cleared when the calendar event ends. | `true` |
+| **Notification service (optional)** | A notify entity messaged when PINs are set or cleared. | *(none)* |
 
 ### Available Template Variables
 
@@ -351,6 +352,43 @@ Automatically locks a lock when a door sensor detects the door has closed while 
 
 ---
 
+## Credential Used
+
+[![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Framan325%2Flock_code_manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flock_code_manager%2Fcredential_used.yaml)
+
+**Type:** Automation
+
+Runs one or more actions every time a credential is used — whether Lock Code Manager saw a lock report it, or was told through `lock_code_manager.use_credential`.
+
+### Which of the three should I use?
+
+All three see the same uses. The difference is what they trigger on:
+
+- **Slot Usage Notifier** and **Slot Usage Limiter** trigger on one user's `credential_used` *entity*, so each automation covers the users you point it at. Reach for these when you want the focused, per-user recipe.
+- **Credential Used** triggers on the `lock_code_manager_credential_used` *event*, so one automation covers every user in every configuration, and its filters narrow from there. Reach for this when you want the whole picture.
+
+### Inputs
+
+| Input | Description | Default |
+|-------|-------------|---------|
+| **Actions** | HA actions to run when a credential is used. | *(required)* |
+| **Lock Code Manager config entry (optional)** | Only act on uses from this configuration. | *(all)* |
+| **Users (optional)** | Only act on these users, by name. | *(all)* |
+| **Sources (optional)** | Only act on uses entered at these entities. | *(all)* |
+| **Targets (optional)** | Only act on uses against these entities. | *(all)* |
+
+### Available Template Variables
+
+| Variable | Description |
+|----------|-------------|
+| `name` | The user whose credential was used |
+| `source` | The entity ID where the credential was entered |
+| `target` | The entity ID it was used against |
+
+This is the blueprint to use for an external keypad opening something Lock Code Manager doesn't manage — a cover, a relay, an alarm panel. See [[External Keypads|External-Keypads]].
+
+---
+
 ## Slot Usage Notifier
 
 [![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Framan325%2Flock_code_manager%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flock_code_manager%2Fslot_usage_notifier.yaml)
@@ -369,8 +407,9 @@ Runs actions when a Lock Code Manager code slot PIN is used on a lock. Use it to
 
 | Input | Description | Default |
 |-------|-------------|---------|
-| **Code slot event entity** | The LCM event entity that fires when a PIN is used. | *(required)* |
-| **Actions** | HA actions to run when a PIN is used (notifications, scripts, etc.). | *(required)* |
+| **Credential used event entities** | One or more users' `credential_used` event entities. | *(required)* |
+| **Locks (optional)** | Restrict to a specific lock or set of locks. Empty runs for any lock the event entity reports. | *(all)* |
+| **Actions** | HA actions to run when a credential is used (notifications, scripts, etc.). | *(required)* |
 
 ### Available Template Variables
 
