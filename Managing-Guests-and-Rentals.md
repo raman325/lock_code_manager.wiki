@@ -302,6 +302,13 @@ script:
 Removing them is `lock_code_manager.delete_user` with the same name — worth a
 second script if you hand out codes often.
 
+> **A whole party at once.** `add_user` takes a list, so a booking with several
+> named guests is one call rather than one per person — and one read of your
+> locks rather than several, which matters on battery locks. `delete_user` takes
+> a list of names the same way. The single-person form used throughout this page
+> is shorthand for a list of one and keeps working. See
+> [Services and Actions](Services-and-Actions#add_user).
+
 ## 3. A code good for a fixed number of entries
 
 `add_user` allocates the slot and waits for the entry to finish reacting before

@@ -6,8 +6,8 @@ The actions that concern one person address them **by name**. That is deliberate
 
 | Action | What it does |
 |---|---|
-| [`lock_code_manager.add_user`](#add_user) | Add a user to a config entry, on a slot number chosen by reading the locks. |
-| [`lock_code_manager.delete_user`](#delete_user) | Remove a user, clearing their credential from the locks by default. |
+| [`lock_code_manager.add_user`](#add_user) | Add one or more people to a config entry, on slot numbers chosen by reading the locks. |
+| [`lock_code_manager.delete_user`](#delete_user) | Remove one or more people, clearing their credentials from the locks by default. |
 | [`lock_code_manager.set_credential`](#set_credential) | Set one of a person's credentials, stored in the configuration and synced to every lock. |
 | [`lock_code_manager.clear_credential`](#clear_credential) | Remove one of a person's credentials, and disable them. |
 | [`lock_code_manager.set_usercode`](#set_usercode) | *Deprecated.* Write a PIN to a single slot on a managed lock, bypassing slot configuration. |
@@ -29,57 +29,114 @@ The actions that concern one person address them **by name**. That is deliberate
 
 ## add_user
 
-Add a user to a config entry. You name the person; Lock Code Manager picks the slot number, by reading what each lock actually holds and asking each provider where its slot numbers stop. Everybody already configured keeps the number they have.
+Add one or more people to a config entry. You name them; Lock Code Manager picks the slot numbers, by reading what each lock actually holds and asking each provider where its slot numbers stop. Everybody already configured keeps the number they have.
 
 This is the action behind the **Add user** card on the generated dashboard.
 
 | Field | Required | Type | Description |
 |---|---|---|---|
-| `config_entry_id` | either | config-entry id | The LCM config entry to add the user to. Give this **or** `config_entry_title`, not both. |
+| `config_entry_id` | either | config-entry id | The LCM config entry to add the users to. Give this **or** `config_entry_title`, not both. |
 | `config_entry_title` | either | string | The config entry's title, matched ignoring case and punctuation. Convenient when writing YAML by hand. |
-| `name` | yes | string | The user's name. Must be unique within the entry and cannot contain `\|`. |
+| `users` | yes | list | The people to add. Each entry takes the fields below. |
+
+Each item in `users`:
+
+| Field | Required | Type | Description |
+|---|---|---|---|
+| `name` | yes | string | The person's name. Must be unique within the entry — and within the call — and cannot contain `\|`. |
 | `pin` | no | string | Their PIN. Required if `enabled` is true, since a slot cannot be programmed without something to program. |
-| `enabled` | no | bool | Whether the user is active. Defaults to `true`. |
-| `condition` | no | entity | A condition entity gating the PIN, same domains as [`set_slot_condition`](#set_slot_condition). |
-
-**Errors:** `ServiceValidationError` if the name is invalid or already used, if `enabled` is true without a PIN, or if no slot number is free on the locks.
-
-The action does not return until the entry has finished reacting, so the new user's entities exist by the time it does — you can address them in the next step of the same script.
+| `enabled` | no | bool | Whether the person is active. Defaults to `true`. |
+| `condition` | no | entity | A condition entity gating the PIN, same domains as [`set_condition`](#set_condition). |
 
 ```yaml
 action: lock_code_manager.add_user
 data:
   config_entry_title: All Locks
+  users:
+    - name: Dog Walker
+      pin: "4821"
+      condition: calendar.dog_walking
+    - name: Courier
+      pin: "9876"
+      enabled: false
+```
+
+### Shorthand for one person
+
+A single person can be given without the list. Both of these are accepted and do
+exactly the same thing:
+
+```yaml
+# users as a single mapping
+data:
+  config_entry_title: All Locks
+  users:
+    name: Dog Walker
+    pin: "4821"
+
+# or the fields on their own, with no users key at all
+data:
+  config_entry_title: All Locks
   name: Dog Walker
   pin: "4821"
-  condition: calendar.dog_walking
 ```
+
+The second form is what every pre-6.0 automation sends, so **existing scripts keep working unchanged**. Both are folded into a one-item list before anything else happens, so there is only ever one shape downstream.
+
+Giving `users` *and* the loose fields in the same call is refused rather than guessed at.
+
+> **The UI only shows `users`.** The shorthand is for YAML and for scripts written before the list existed; the Actions tab renders the repeatable form.
+
+### All or nothing
+
+A batch is validated in full before anything is written — every name checked against the entry *and* against the rest of the batch — then one allocation covers the whole batch and one write lands it.
+
+If any person cannot be added, **none are**. Every way this can fail is knowable before the first write, so there is no half-applied state to reason about.
+
+It also matters for your locks: allocation reads every lock to find free numbers, so adding five people in one call is one read rather than five. On a battery lock that is the difference between usable and not.
+
+**Errors:** `ServiceValidationError` if a name is invalid, already used, or repeated within the call; if `enabled` is true without a PIN; or if the batch will not fit on the locks.
+
+The action does not return until the entry has finished reacting, so the new users' entities exist by the time it does — you can address them in the next step of the same script.
 
 ---
 
 ## delete_user
 
-Remove a user from a config entry, and by default clear their credential from every lock in it.
+Remove one or more people from a config entry, and by default clear their credentials from every lock in it.
 
 | Field | Required | Type | Description |
 |---|---|---|---|
 | `config_entry_id` | either | config-entry id | The LCM config entry the user belongs to. Give this **or** `config_entry_title`. |
 | `config_entry_title` | either | string | The config entry's title, matched ignoring case and punctuation. |
-| `name` | yes | string | The user to remove, matched the same way. |
+| `name` | yes | string or list | The people to remove, matched the same way. A single name may be given on its own rather than as a list. |
 | `clear_credentials` | no | bool | Whether to clear their PIN from the locks. Defaults to `true`. |
 
-**Errors:** `ServiceValidationError` if no user of that name exists in the entry.
+**Errors:** `ServiceValidationError` if any named person is not in the entry.
 
-`clear_credentials: false` hands the credential over rather than revoking it: the code goes on working and Lock Code Manager stops managing it. The slot stays occupied, so it will not be handed to a new user. Use it when somebody is taking over a code you no longer want tracked here — not to remove access.
+**All or nothing:** if one name is not found, **nobody** is removed. Reporting an unknown name after removing the others would leave you working out what actually happened.
+
+`clear_credentials: false` hands the credentials over rather than revoking it: the code goes on working and Lock Code Manager stops managing it. The slot stays occupied, so it will not be handed to a new user. Use it when somebody is taking over a code you no longer want tracked here — not to remove access.
 
 > **Before 5.0, removal never cleared the PIN.** The code kept working and the slot was consumed permanently. See [[Upgrading to 5.0|Upgrading-to-5.0]].
 
 ```yaml
+# one person
 action: lock_code_manager.delete_user
 data:
   config_entry_title: All Locks
   name: Dog Walker
+
+# or several
+action: lock_code_manager.delete_user
+data:
+  config_entry_title: All Locks
+  name:
+    - Dog Walker
+    - Courier
 ```
+
+The field kept its name, so automations written before the list existed keep working unchanged — a single string simply arrives as a one-item list.
 
 ---
 
@@ -269,7 +326,8 @@ Attach a condition entity to a slot. The slot becomes active only while the cond
 
 | Field | Required | Type | Description |
 |---|---|---|---|
-| `config_entry_id` | yes | config-entry id | The LCM config entry that owns the slot. |
+| `config_entry_id` | either | config-entry id | The LCM config entry that owns the slot. Give this **or** `config_entry_title`. |
+| `config_entry_title` | either | string | The config entry's title, matched ignoring case and punctuation. |
 | `slot` | yes | int | Slot number (1–9999). |
 | `entity_id` | yes | entity | A `binary_sensor`, `calendar`, `input_boolean`, `schedule`, or `switch` entity. |
 
@@ -295,7 +353,8 @@ Remove the condition entity from a slot. After this runs, the slot's active stat
 
 | Field | Required | Type | Description |
 |---|---|---|---|
-| `config_entry_id` | yes | config-entry id | The LCM config entry that owns the slot. |
+| `config_entry_id` | either | config-entry id | The LCM config entry that owns the slot. Give this **or** `config_entry_title`. |
+| `config_entry_title` | either | string | The config entry's title, matched ignoring case and punctuation. |
 | `slot` | yes | int | Slot number (1–9999). |
 
 **Errors:** `ServiceValidationError` if the config entry doesn't belong to LCM or the slot doesn't exist.
