@@ -1,6 +1,7 @@
 **[[Home]]**
 
 **Getting Started**
+- [[Upgrading to 6.0|Upgrading-to-6.0]]
 - [[Upgrading to 5.0|Upgrading-to-5.0]]
 - [[Configuration Structure|Configuration-Structure]]
 - [[Adding and Removing Locks|Adding-and-Removing-Locks]]

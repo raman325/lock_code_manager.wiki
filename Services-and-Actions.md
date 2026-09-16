@@ -1,6 +1,6 @@
 # Services and Actions
 
-Lock Code Manager registers sixteen services (now called **actions** in modern Home Assistant). Thirteen act on a lock or a config entry directly; three return data (a validity answer, a generated PIN, a deobfuscated log).
+Lock Code Manager registers twelve services (now called **actions** in modern Home Assistant). Nine act on a lock or a config entry directly; three return data (a validity answer, a generated PIN, a deobfuscated log).
 
 The actions that concern one person address them **by name**. That is deliberate: entity IDs are derived from the name, so an automation holding one breaks when somebody is renamed — and a slot number is worse, because it stays valid and comes to address whoever occupies that slot next.
 
@@ -10,14 +10,10 @@ The actions that concern one person address them **by name**. That is deliberate
 | [`lock_code_manager.delete_user`](#delete_user) | Remove one or more people, clearing their credentials from the locks by default. |
 | [`lock_code_manager.set_credential`](#set_credential) | Set one of a person's credentials, stored in the configuration and synced to every lock. |
 | [`lock_code_manager.clear_credential`](#clear_credential) | Remove one of a person's credentials, and disable them. |
-| [`lock_code_manager.set_usercode`](#set_usercode) | *Deprecated.* Write a PIN to a single slot on a managed lock, bypassing slot configuration. |
-| [`lock_code_manager.clear_usercode`](#clear_usercode) | *Deprecated.* Clear a single slot on a managed lock, bypassing slot configuration. |
 | [`lock_code_manager.enable_user`](#enable_user) | Turn a person on, so their credential is written to the locks. |
 | [`lock_code_manager.disable_user`](#disable_user) | Turn a person off, keeping their credential in the configuration. |
 | [`lock_code_manager.set_condition`](#set_condition) | Attach a condition entity (calendar, schedule, etc.) to a person. |
 | [`lock_code_manager.clear_condition`](#clear_condition) | Remove a person's condition entity. |
-| [`lock_code_manager.set_slot_condition`](#set_slot_condition) | *Deprecated.* Attach a condition entity to a slot number. |
-| [`lock_code_manager.clear_slot_condition`](#clear_slot_condition) | *Deprecated.* Remove the condition entity from a slot number. |
 | [`lock_code_manager.use_credential`](#use_credential) | Check a code entered outside Home Assistant's reach against a config entry's users, and record the use. |
 | [`lock_code_manager.hard_refresh_usercodes`](#hard_refresh_usercodes) | Re-query the lock for all stored PINs (provider-dependent). |
 | [`lock_code_manager.generate_pin`](#generate_pin) | Return a cryptographically random PIN that passes safety filtering. |
@@ -142,7 +138,7 @@ The field kept its name, so automations written before the list existed keep wor
 
 ## set_credential
 
-Set one of a person's credentials in a config entry. Unlike [`set_usercode`](#set_usercode), this addresses the **user**, and the credential lands in the configuration — so it is synced to every lock in the entry and managed like any other, rather than looking like a code somebody programmed by hand.
+Set one of a person's credentials in a config entry. It addresses the **user**, and the credential lands in the configuration — so it is synced to every lock in the entry and managed like any other, rather than looking like a code somebody programmed by hand.
 
 The name is matched the way a user is recognised everywhere else: ignoring case and surrounding whitespace. `"  sarah chen "` finds `Sarah Chen`.
 
@@ -195,54 +191,6 @@ data:
 ```
 
 To remove the person entirely rather than just their credential, use [`delete_user`](#delete_user).
-
----
-
-## set_usercode
-
-> **Deprecated — use [`set_credential`](#set_credential) instead.** This writes straight to a device, so the code it sets is one Lock Code Manager does not know about: the sync may clear it back out, and it cannot reach a member whose credentials live here rather than on a lock. It still works and now logs a warning naming its replacement. It will be removed in a future major version.
-
-Write a PIN to a specific slot on a lock that LCM is currently managing. This goes through LCM's internal write path, so it respects the same rate limits, sync bookkeeping, and provider routing as the normal slot-driven flow — but **does not change the slot's configured PIN**. The next time the sync manager reconciles the slot, the configured PIN will be re-applied.
-
-This is primarily useful for one-off automation needs (e.g. temporarily writing a PIN that an external system generated). For persistent codes, edit the slot's PIN entity instead.
-
-| Field | Required | Type | Description |
-|---|---|---|---|
-| `lock_entity_id` | yes | lock entity | The lock to write the PIN on. Must be managed by an LCM config entry. |
-| `code_slot` | yes | int | Target slot number on the lock. |
-| `usercode` | yes | string | The PIN to write. Cannot be empty or whitespace. |
-
-**Errors:** `ServiceValidationError` if the lock isn't managed by any LCM config entry.
-
-```yaml
-action: lock_code_manager.set_usercode
-data:
-  lock_entity_id: lock.front_door
-  code_slot: 3
-  usercode: "9482"
-```
-
----
-
-## clear_usercode
-
-> **Deprecated — use [`clear_credential`](#clear_credential) instead.** This writes straight to a device, so it clears a slot without telling the configuration, so the sync may write the code straight back. It cannot reach a member whose credentials live here rather than on a lock. It still works and now logs a warning naming its replacement. It will be removed in a future major version.
-
-Clear a single slot on a managed lock through LCM's internal clear path. As with `set_usercode`, this is a low-level operation that **does not change the slot's configuration** — if the slot is enabled and has a PIN configured, the sync manager will write it back on the next reconcile.
-
-| Field | Required | Type | Description |
-|---|---|---|---|
-| `lock_entity_id` | yes | lock entity | The lock to clear the slot on. Must be managed by an LCM config entry. |
-| `code_slot` | yes | int | Slot number on the lock to clear. |
-
-**Errors:** `ServiceValidationError` if the lock isn't managed by any LCM config entry.
-
-```yaml
-action: lock_code_manager.clear_usercode
-data:
-  lock_entity_id: lock.front_door
-  code_slot: 3
-```
 
 ---
 
@@ -318,56 +266,6 @@ Detach a person's condition entity, so their credential always applies.
 
 ---
 
-## set_slot_condition
-
-> **Deprecated — use [`set_condition`](#set_condition) instead.** This names a slot number, which is internal bookkeeping: an automation holding one goes on addressing that number after somebody else comes to occupy it. It still works and now logs a warning. It will be removed in a future major version.
-
-Attach a condition entity to a slot. The slot becomes active only while the condition entity is in the `on` state (for calendars, this means an event is in progress). This is the action invoked by the *Wire condition entity* dialog on the slot card.
-
-| Field | Required | Type | Description |
-|---|---|---|---|
-| `config_entry_id` | either | config-entry id | The LCM config entry that owns the slot. Give this **or** `config_entry_title`. |
-| `config_entry_title` | either | string | The config entry's title, matched ignoring case and punctuation. |
-| `slot` | yes | int | Slot number (1–9999). |
-| `entity_id` | yes | entity | A `binary_sensor`, `calendar`, `input_boolean`, `schedule`, or `switch` entity. |
-
-**Errors:** `ServiceValidationError` if the config entry doesn't belong to LCM, the slot doesn't exist, or the entity doesn't exist.
-
-```yaml
-action: lock_code_manager.set_slot_condition
-data:
-  config_entry_id: 01HZK9X4GR3PQ8YFAB6V0CZ7TM
-  slot: 4
-  entity_id: calendar.guest_stay
-```
-
-> See [[Using Condition Entities|Using-Condition-Entities]] for the full list of supported entity domains and gotchas around each one.
-
----
-
-## clear_slot_condition
-
-> **Deprecated — use [`clear_condition`](#clear_condition) instead.** This names a slot number, which is internal bookkeeping: an automation holding one goes on addressing that number after somebody else comes to occupy it. It still works and now logs a warning. It will be removed in a future major version.
-
-Remove the condition entity from a slot. After this runs, the slot's active state is governed solely by its own enabled/disabled toggle.
-
-| Field | Required | Type | Description |
-|---|---|---|---|
-| `config_entry_id` | either | config-entry id | The LCM config entry that owns the slot. Give this **or** `config_entry_title`. |
-| `config_entry_title` | either | string | The config entry's title, matched ignoring case and punctuation. |
-| `slot` | yes | int | Slot number (1–9999). |
-
-**Errors:** `ServiceValidationError` if the config entry doesn't belong to LCM or the slot doesn't exist.
-
-```yaml
-action: lock_code_manager.clear_slot_condition
-data:
-  config_entry_id: 01HZK9X4GR3PQ8YFAB6V0CZ7TM
-  slot: 4
-```
-
----
-
 ## hard_refresh_usercodes
 
 Force LCM to re-query the lock for all stored PINs. Useful when a code was set or cleared outside of LCM (manually at the keypad, by the lock's vendor app, or by another automation) and the cached state has drifted from reality.
@@ -420,7 +318,7 @@ A valid code fires `lock_code_manager_credential_used` and records on that user'
 
 ## generate_pin
 
-Return a cryptographically random PIN (sourced from `secrets.randbelow`) that passes a safety filter. **This action does not write to any lock** — it just returns a PIN string in the response. Pair it with `set_usercode` or with a slot's PIN text entity to actually use the value.
+Return a cryptographically random PIN (sourced from `secrets.randbelow`) that passes a safety filter. **This action does not write to any lock** — it just returns a PIN string in the response. Pair it with [`set_credential`](#set_credential) or with a user's PIN text entity to actually use the value.
 
 The safety filter rejects:
 - All-same digits (`0000`, `1111`, …)
@@ -525,6 +423,21 @@ response_variable: result
 
 ---
 
-## Service vs. provider methods
+## Removed in 6.0
 
-If you're reading source code or contributing a new provider, note that the **services** documented here are user-facing actions registered on the `lock_code_manager` domain. They are distinct from the **provider methods** of the same names (`async_set_usercode`, `async_clear_usercode`) that subclasses of `BaseLock` implement to talk to specific lock integrations. See [[Adding a Provider|Adding-a-Provider]] and [[Provider State Management|Provider-State-Management]] for the provider-side API.
+These actions addressed a lock slot instead of a person, and are gone. An automation or script that still calls one fails with an unknown-action error.
+
+| Removed | Use instead |
+|---|---|
+| `lock_code_manager.set_usercode` | [`set_credential`](#set_credential) |
+| `lock_code_manager.clear_usercode` | [`clear_credential`](#clear_credential) |
+| `lock_code_manager.set_slot_condition` | [`set_condition`](#set_condition) |
+| `lock_code_manager.clear_slot_condition` | [`clear_condition`](#clear_condition) |
+
+The replacements take the config entry and the person's `name` where the old ones took a lock and a slot number. `set_credential` stores the credential in the configuration and syncs it to every lock in the entry, where `set_usercode` wrote one lock and was undone by the next sync.
+
+---
+
+## Actions vs. provider methods
+
+If you're reading source code or contributing a new provider, note that the actions documented here are user-facing and registered on the `lock_code_manager` domain. They are distinct from the **provider methods** (`async_set_usercode`, `async_clear_usercode`, and the rest) that subclasses of `BaseLock` implement to talk to specific lock integrations. See [[Adding a Provider|Adding-a-Provider]] and [[Provider State Management|Provider-State-Management]] for the provider-side API.

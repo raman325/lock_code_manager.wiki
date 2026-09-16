@@ -1,18 +1,44 @@
 # Home Assistant Events
 
-The integration will emit a standardized event, regardless of the integration, called `lock_code_manager_lock_state_changed`. The format of the event data is as follows:
+Lock Code Manager fires one bus event, `lock_code_manager_credential_used`, whenever
+somebody's credential is used. It fires the same way for every provider, and for
+both routes a use becomes known: a lock that observed it, and a caller reporting
+one entered somewhere Home Assistant cannot see (see
+[`use_credential`](Services-and-Actions#use_credential)).
 
-``` yaml
-notification_source: event  # Can be event, state, or None
-entity_id: lock_entity_id  # Entity ID of the lock that changed state
-state: locked  # Current state of the lock
-action_text: User code 2 unlock  # Optional text that the lock integration can provide that gives more context about what triggered the event
-code_slot: 1  # Code slot that was used to affect the state of the lock. Can be 0 if there is no code slot to provide.
-code_slot_name: my_name  # If a name was configured for a particular slot, it will be included here
-from: unlocked  # previous state
-to: locked  # new state
-extra_data: ...  # If the event was triggered from a state change, the state object will be included here. If the event was triggered by an event in the lock's integration, the event data will be included here.
+```yaml
+name: Raman                            # the person whose credential was used
+config_entry_id: 01ABC...              # the entry they belong to
+config_entry_title: All Locks          # that entry's title
+source: lock.front_door                # where the credential was entered
+target: lock.front_door                # what it was used against
+credential_type: pin                   # which kind of credential was presented
+operation: unlock                      # what the device did with it
 ```
+
+All seven fields are always present and never empty, so an automation can read
+any of them without a key test or a null check.
+
+The subject is the **person**, not the slot number they occupy. That number is
+internal bookkeeping; an automation keyed on it would come to address whoever
+occupies that slot next.
+
+`source` and `target` are the same entity when a lock observed the use itself.
+Neither is restricted to a domain — a use can target a lock, a cover, an alarm
+panel, or anything else the caller associates it with.
+
+> **Removed in 6.0.** The older `lock_code_manager_lock_state_changed` event is
+> gone. It was shaped around the lock rather than the person, and carried a
+> `code_slot` that tied every consumer to a number the integration reassigns.
+> Automations that triggered on it should trigger on
+> `lock_code_manager_credential_used`, or on the user's event entity below.
+>
+> | Old field | Now |
+> |---|---|
+> | `code_slot`, `code_slot_name` | `name` — the person, not their position |
+> | `entity_id` | `target`, and `source` for where it was entered |
+> | `action_text`, `notification_source`, `state`, `from`, `to` | `operation`, plus the target entity's own state |
+> | `extra_data` | *(dropped — read the source or target entity directly)* |
 
 # Slot Event Entities
 

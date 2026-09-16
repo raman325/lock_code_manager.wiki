@@ -22,7 +22,7 @@ LCM removes the entities it created for that lock and unlinks the lock's device 
 
 Since **5.3.0** you may remove **every** lock. An entry with no locks still holds its users, PINs and conditions, and still answers `lock_code_manager.use_credential` — which is what a keypad Lock Code Manager cannot talk to needs. See [[External Keypads|External-Keypads]].
 
-> **⚠️ PINs are not cleared from the lock.** Removing a lock only stops LCM from managing it — any codes LCM programmed remain active on the physical lock. If you want them gone, disable the relevant users (or clear their PINs) **first**, wait for the lock to sync, and then remove the lock from the entry.
+> **PINs are cleared from the lock.** Since 5.0.0, removing a lock clears every credential Lock Code Manager wrote to it, the same way removing a user does. This is best effort: a lock that does not answer at that moment keeps its codes, and a lock removed through the repair flow below is already gone from Home Assistant, so nothing can reach it. In either case, clear the codes at the lock itself.
 
 ## Recovering when a lock entity was deleted outside LCM
 

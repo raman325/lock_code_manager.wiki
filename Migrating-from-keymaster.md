@@ -66,6 +66,7 @@ asks about them once — see
 [bp-date]: https://github.com/raman325/lock_code_manager/wiki/Blueprints#date-range-condition
 [bp-autolock]: https://github.com/raman325/lock_code_manager/wiki/Blueprints#auto-re-lock
 [cond]: https://github.com/raman325/lock_code_manager/wiki/Using-Condition-Entities
+[config]: https://github.com/raman325/lock_code_manager/wiki/Configuration-Structure
 [ui-strategies]: https://github.com/raman325/lock_code_manager/wiki/UI-Strategies
 
 ## Step-by-step migration
@@ -115,9 +116,12 @@ Lock Code Manager**. Skip this step on subsequent locks.
 
 In **Add Integration → Lock Code Manager**:
 
-- Pick the lock entity (or entities — LCM accepts multiple).
-- Set the slot range you want to manage. Slot numbers don't need to
-  match keymaster's; LCM lets you start at any slot the lock supports.
+- Give the entry a name and pick the lock entity (or entities — LCM
+  accepts multiple).
+- Choose **UI** to enter users one at a time, or **YAML** to paste them
+  all as one block (see [Configuration Structure][config]). You do not
+  pick slot numbers: LCM reads the lock and allocates free ones, so they
+  need not match keymaster's.
 
 If keymaster used parent/child locks to broadcast one PIN to several
 locks, configure those locks in a single LCM entry instead of separate
@@ -126,11 +130,14 @@ There's no primary/secondary distinction in LCM: every lock in the entry
 is treated as a peer and sees the same slot definitions, so the order
 you list them doesn't matter.
 
-### 6. Configure each slot
+### 6. Add each person
 
-In the LCM entry's options, fill in `name` and `pin` for each slot
-you're bringing over and toggle `enabled` on. That handles the
-always-on slots.
+Give each person you're bringing over a `name` and `pin`, with
+`enabled` on. That handles the always-on codes. Anyone you did not add
+during setup can be added later from the entry's page with **Add user**
+— one at a time, or several as a block — or with the
+[`add_user`](https://github.com/raman325/lock_code_manager/wiki/Services-and-Actions#add_user)
+action.
 
 ### 7. Re-create access restrictions
 
@@ -139,20 +146,20 @@ construct:
 
 - **Day-of-week + time window** (e.g. weekdays 9 AM – 5 PM): create a
   [`schedule`](https://www.home-assistant.io/integrations/schedule/)
-  helper with the window, then attach `schedule.<name>` as the slot's
+  helper with the window, then attach `schedule.<name>` as the person's
   condition entity. See [Using Condition Entities][cond].
 - **Date range** (e.g. guest staying Mar 12 – Mar 18): import the
-  [Date Range Condition][bp-date] blueprint, configure it for the slot,
-  and attach the resulting `binary_sensor` as the slot's condition entity.
+  [Date Range Condition][bp-date] blueprint, configure it,
+  and attach the resulting `binary_sensor` as the person's condition entity.
 - **Calendar-driven access** (e.g. an Airbnb iCal feed): use a `calendar`
   entity directly as the condition entity, or use the
   [Calendar Condition](https://github.com/raman325/lock_code_manager/wiki/Blueprints#calendar-condition)
   blueprint for richer filtering.
 - **Use-count limit** (e.g. PIN valid for 3 entries): import the
-  [Slot Usage Limiter][bp-limiter] blueprint. It disables the slot's
+  [Slot Usage Limiter][bp-limiter] blueprint. It turns off the person's
   enabled switch after the configured number of uses.
-- **Per-slot notifications**: import the [Slot Usage Notifier][bp-notifier]
-  blueprint and target it at the slot's event entity.
+- **Per-person notifications**: import the [Slot Usage Notifier][bp-notifier]
+  blueprint and target it at the person's *credential used* event entity.
 
 For attaching condition entities through the UI rather than YAML, see
 the [Condition Linker](https://github.com/raman325/lock_code_manager/wiki/Blueprints#condition-linker)

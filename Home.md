@@ -4,8 +4,9 @@ Welcome to the Lock Code Manager wiki!
 
 ## Getting Started
 
-- [[Configuration-Structure]] - YAML configuration format
+- [[Configuration-Structure]] - Users, locks, and the fields each user has
 - [[Adding-and-Removing-Locks]] - Add, remove and replace the locks a configuration manages
+- [[Upgrading-to-6.0]] - Users on the entry's page, the removed slot-addressed actions and event, and what to change first
 - [[Upgrading-to-5.0]] - What changed when configuration became user-centric, and how to upgrade safely
 - [[Migrating-from-keymaster]] - Step-by-step guide for switching from keymaster to LCM
 

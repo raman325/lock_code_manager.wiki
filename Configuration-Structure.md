@@ -1,10 +1,17 @@
 Lock Code Manager is configured per config entry. Each entry holds a set of locks and the people who may open them.
 
-The UI steps you through this when you first set it up. Afterwards, **Settings → Devices & Services → Lock Code Manager → Configure** shows the whole entry at once: a lock picker, and a YAML editor holding your users.
+The UI steps you through this when you first set it up. Afterwards, everything lives on the entry's own page under **Settings → Devices & Services → Lock Code Manager**:
+
+- **Configure** edits the entry's **locks**.
+- Each **user** is listed separately on that page, with **Add user** above them and an edit and a delete on each. Their entities and their device are grouped under them.
+
+The dashboard's add-user card has a **Manage users in settings** button that opens this page.
 
 ## Users
 
-Each user is keyed by name. The name is how you refer to that person everywhere — in the dashboard, in the entity IDs, and in the events their PIN produces.
+Each user is a person, identified by their name. The name is how you refer to them everywhere — in the dashboard, in the entity IDs, and in the events their PIN produces.
+
+**Add user** asks whether to add **one user** or **several users**. One user is a form; several users is a block of YAML keyed by name, the same block the **YAML** path takes when you first set an entry up:
 
 ```yaml
 Raman:
@@ -17,13 +24,19 @@ Guest:
   pin: "5678"
 ```
 
+The block only adds. A name already on the entry is refused rather than merged, matched ignoring case and surrounding spaces, so `Bob` and `bob ` cannot become one person. To change somebody who exists, use the edit button on their row.
+
+Each user has these fields:
+
 | Key | Type | Description |
 |-----|------|-------------|
-| `pin` | string | The PIN this person uses. Optional, but required before you can enable them. Always quote it. |
+| `pin` | string | The PIN this person uses. Optional, but required before you can enable them. In YAML, always quote it, or leading zeros are eaten. |
 | `enabled` | boolean | Whether the PIN is programmed onto the locks. Defaults to `true`. |
 | `condition` | entity ID | An entity whose state decides when the PIN works. Optional. See [[Using Condition Entities|Using-Condition-Entities]]. |
 
 Names must be unique within an entry and cannot contain `|`.
+
+The same fields are what the [`add_user`](Services-and-Actions#add_user) action takes, for adding people in bulk or from an automation.
 
 You do not choose slot numbers. Lock Code Manager reads each lock, picks positions that are free, and keeps each person on the same position for as long as they exist. Adding or removing somebody never moves anybody else.
 
@@ -40,6 +53,14 @@ The LCM dashboard strategy supports additional properties for customizing the UI
 | Key | Type | Description |
 |-----|------|-------------|
 | `condition_helpers` | map | Maps config entry IDs (dashboard level) or slot numbers (view/card level) to lists of helper entity IDs to display inline in the card. |
+
+## Changes in 6.0.0
+
+Users moved out of the **Configure** screen and into **config subentries** — one per person, each with its own edit and delete on the entry's page. **Configure** now edits only the locks.
+
+Your stored configuration is converted automatically when you upgrade. Nothing is renamed and nobody is renumbered, so every entity keeps its ID, its settings and its history.
+
+There is no longer one editor holding every user at once. Adding several people still takes one dialog — **Add user → Several users** — or the [`add_user`](Services-and-Actions#add_user) action, which takes a list. Editing and removing are one person at a time. See [[Upgrading to 6.0|Upgrading-to-6.0]].
 
 ## Changes in 5.0.0
 

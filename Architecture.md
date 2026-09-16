@@ -2,16 +2,18 @@
 
 ## Overview
 
-Lock Code Manager (LCM) manages PIN codes across locks via providers. Configuration is user-centric: a config entry stores `users` keyed by user name, and each user holds a slot number as internal bookkeeping (`slot_assignment`). The name is the identity — it's what the dashboard, services (`add_user` / `delete_user`), and entity/device titles work in — while the slot number surfaces only in provider writes and registry identifiers, so a rename moves nothing. Each lock gets a coordinator that holds the full slot-to-credential mapping (managed AND unmanaged). Provider implementations target a small contract on `BaseLock` that splits cleanly along two dimensions: how rich the lock's user model is, and whether the lock can push state changes.
+Lock Code Manager (LCM) manages PIN codes across locks via providers. Configuration is user-centric: each user is a **config subentry** (`subentry_type = "user"`) of the entry, and holds their slot number in their own subentry data as internal bookkeeping. The entry itself holds the locks. The name is the identity — it's what the dashboard, services (`add_user` / `delete_user`), and entity/device titles work in — while the slot number surfaces only in provider writes and registry identifiers, so a rename moves nothing. Each lock gets a coordinator that holds the full slot-to-credential mapping (managed AND unmanaged). Provider implementations target a small contract on `BaseLock` that splits cleanly along two dimensions: how rich the lock's user model is, and whether the lock can push state changes.
 
 ## Data Flow
 
 ```text
-Config Entry (desired state: users keyed by name + slot assignment)
+Config Entry (locks) + one user subentry per person (name, slot, PIN, enabled, condition)
+    |
+SlotEntityCoordinator (per user; derives "active", owns that user's sync managers)
     |
 Per-user entities (PIN/name text, enabled switch, active binary sensor)
     |
-SlotSyncManager (per user x lock; sync decision on a 2s tick)
+SlotSyncManager (per user x lock x credential type; sync decision on a 2s tick)
     | set/clear
 BaseLock seam (async_internal_set_usercode / async_internal_clear_usercode)
     | for native-user locks: async_set_user -> async_set_credential
@@ -22,8 +24,10 @@ Lock (firmware)
     | push notification / poll response
 Coordinator (actual state: dict[CredentialAddress, SlotCredential])
     | listener notification
-SlotSyncManager (re-evaluate; in-sync binary sensor displays the result)
+SlotSyncManager (re-evaluate; the in-sync binary sensors display the result)
 ```
+
+`EntryConfig.from_entry` reads the entry and its user subentries into one typed view, and `async_write_entry_config` is the single write path back: it matches users to subentries **by slot number**, so a rename is an edit rather than a removal plus an addition.
 
 ## Domain Model: User → Credential
 
@@ -60,19 +64,27 @@ Stores `dict[CredentialAddress, SlotCredential]` mapping each credential address
 
 A slot is **managed** if a user in any LCM config entry that includes this lock is assigned to it.
 
-Detection: `is_slot_managed(code_slot)` / `find_entry_for_lock_slot(...)` consult every entry's user → slot assignment.
+Detection: `is_slot_managed(code_slot)` / `find_entry_for_lock_slot(...)` consult the slot numbers held by every entry's user subentries.
 
 Coordinator stores both managed and unmanaged; sync only operates on managed slots; the UI displays both. A one-time sweep at entry migration raises a repair for each occupied unmanaged slot, because allocation refuses to issue a number it can still read a code at — the person decides whether the code is theirs to keep or a stranded leftover.
 
 ## Sync Decision
 
-Each user × lock pair gets a `SlotSyncManager` that compares **desired state** (PIN from the user's text entity, active state from the active binary sensor, which aggregates the enabled switch and any condition entity) against **actual state** (coordinator data), reconciling on a 2-second tick via a state machine (`LOADING` / `IN_SYNC` / `OUT_OF_SYNC` / `SYNCING` / `PENDING_CONFIRMATION` / `SUSPENDED`):
+Each user × lock × credential type gets a `SlotSyncManager`, owned by that user's `SlotEntityCoordinator` — not by an entity, so disabling a sensor never stops a sync. It compares **desired state** (PIN from the user's text entity, active state from the active binary sensor, which aggregates the enabled switch and any condition entity) against **actual state** (coordinator data), reconciling on a 2-second tick via a state machine (`LOADING` / `IN_SYNC` / `OUT_OF_SYNC` / `SYNCING` / `PENDING_CONFIRMATION` / `SUSPENDED`):
 
 - If active + PIN differs from coordinator → set
 - If inactive + code present in coordinator → clear
 - If states match → in sync (no operation)
 
-The in-sync binary sensor just displays the manager's state. `SlotCredential.unreadable()` (write-only locks like Matter) is in-sync only when the configured PIN matches the last PIN LCM successfully set — tracked in memory, so a restart re-sets masked slots rather than assuming them. An unreadable slot being cleared is trusted via `last_write_was_clear`, since the lock can neither confirm nor deny the clear.
+The in-sync binary sensors are views over the coordinator's fold of those managers. `in_sync` covers every managed credential type for the user on that lock: on when all are in sync, reporting the worst of their statuses (suspended, then out of sync, then syncing, then pending confirmation). Each credential type also has its own sensor, `pin_in_sync` today, registered but disabled by default because with one type it reads the same as the aggregate. A manager's change notifies only the sensors of its own lock. `SlotCredential.unreadable()` (write-only locks like Matter) is in-sync only when the configured PIN matches the last PIN LCM successfully set — tracked in memory, so a restart re-sets masked slots rather than assuming them. An unreadable slot being cleared is trusted via `last_write_was_clear`, since the lock can neither confirm nor deny the clear.
+
+## Update Passes
+
+Home Assistant schedules the update listener once per entry write and awaits none of them, and one change is often several writes (each user subentry, then the entry). Each pass diffs the entry against the view the previous pass cached and adds or removes users, locks, entities and sync managers to match.
+
+Passes run **one at a time** under a lock on the entry's runtime data. Unloading takes the same lock: it marks the runtime data as unloading, waits for the pass in flight to finish, and the passes queued behind it return without acting. The pass is waited out rather than cancelled, because its lock calls are already bounded by the provider operation budget. Every platform is forwarded at setup, so a pass never needs the entry's setup lock, which unloading holds.
+
+At setup, per-lock registry rows whose lock is no longer configured are removed, the same way slot devices for unconfigured users are. A loaded entity removes its own row, but a disabled one never loads.
 
 ## User-Tag Identity Model (4.0.0+)
 

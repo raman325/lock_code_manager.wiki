@@ -80,6 +80,7 @@ condition_helpers:
 - **Generate PIN**, with a length between 4 and 12 digits. This calls [`generate_pin`](Services-and-Actions#generate_pin) rather than inventing one locally, so the same safety filtering applies, and it reveals the result — a code you cannot read is one you cannot pass on.
 - An optional condition entity, if Home Assistant has made its entity picker available to the dashboard. When it has not, the field is left out rather than replaced by a free-text entity ID, and you can set the condition from the user card afterwards.
 - An enabled toggle.
+- *New in 6.0.* A **Manage users in settings** button, which opens the entry's page in Home Assistant's settings. Editing and removing a user, and adding several at once, happen there. A dashboard card cannot open Home Assistant's own add-user dialog, so the card keeps its own for the common case.
 
 Submitting calls [`add_user`](Services-and-Actions#add_user) and reloads the page, because the view is strategy-generated and the new user has no card until the strategy runs again.
 
@@ -113,7 +114,7 @@ Displays all code slots for a specific lock — both LCM-managed and unmanaged �
 - Status chips per slot: *Active*, *Inactive*, *Disabled*, *Empty*, *Pending sync*.
 - Sync-status indicators with distinct visual treatment for in-sync, out-of-sync, syncing, and suspended states.
 - LCM-managed slots are clickable: clicking navigates to the slot's config entry view.
-- Unmanaged slots are inline-editable: click the code value to set or clear it (uses `set_usercode` / `clear_usercode` from [[Services and Actions|Services-and-Actions]]).
+- Unmanaged slots are inline-editable: click the code value to set or clear it. This writes straight to the lock over the websocket API, not through an action — an unmanaged slot is not part of any entry's configuration, so there is no user to address.
 - Reveal/hide button for masked codes when `code_display: masked_with_reveal`.
 
 ### Configuration
