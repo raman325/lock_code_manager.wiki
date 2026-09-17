@@ -70,13 +70,13 @@ Coordinator stores both managed and unmanaged; sync only operates on managed slo
 
 ## Sync Decision
 
-Each user × lock × credential type gets a `SlotSyncManager`, owned by that user's `SlotEntityCoordinator` — not by an entity, so disabling a sensor never stops a sync. It compares **desired state** (PIN from the user's text entity, active state from the active binary sensor, which aggregates the enabled switch and any condition entity) against **actual state** (coordinator data), reconciling on a 2-second tick via a state machine (`LOADING` / `IN_SYNC` / `OUT_OF_SYNC` / `SYNCING` / `PENDING_CONFIRMATION` / `SUSPENDED`):
+Each user × lock × credential type gets a `SlotSyncManager`, owned by that user's `SlotEntityCoordinator` — not by an entity, so disabling a sensor never stops a sync. It compares **desired state** (PIN from the user's text entity, active state from the active binary sensor, which aggregates the enabled switch and any condition entity) against **actual state** (coordinator data), reconciling on a 2-second tick via a state machine (`LOADING` / `IN_SYNC` / `OUT_OF_SYNC` / `SYNCING` / `PENDING_CONFIRMATION` / `UNCONFIRMED` / `SUSPENDED`):
 
 - If active + PIN differs from coordinator → set
 - If inactive + code present in coordinator → clear
 - If states match → in sync (no operation)
 
-The in-sync binary sensors are views over the coordinator's fold of those managers. `in_sync` covers every managed credential type for the user on that lock: on when all are in sync, reporting the worst of their statuses (suspended, then out of sync, then syncing, then pending confirmation). Each credential type also has its own sensor, `pin_in_sync` today, registered but disabled by default because with one type it reads the same as the aggregate. A manager's change notifies only the sensors of its own lock. `SlotCredential.unreadable()` (write-only locks like Matter) is in-sync only when the configured PIN matches the last PIN LCM successfully set — tracked in memory, so a restart re-sets masked slots rather than assuming them. An unreadable slot being cleared is trusted via `last_write_was_clear`, since the lock can neither confirm nor deny the clear.
+The in-sync binary sensors are views over the coordinator's fold of those managers. `in_sync` covers every managed credential type for the user on that lock: on when all are in sync, reporting the worst of their statuses (suspended, then out of sync, then unconfirmed, then syncing, then pending confirmation). Each credential type also has its own sensor, `pin_in_sync` today, registered but disabled by default because with one type it reads the same as the aggregate. A manager's change notifies only the sensors of its own lock. `SlotCredential.unreadable()` (write-only locks like Matter) is in-sync only when the configured PIN matches the last PIN LCM successfully set — tracked in memory, so a restart re-sets masked slots rather than assuming them. An unreadable slot being cleared is trusted via `last_write_was_clear`, since the lock can neither confirm nor deny the clear.
 
 ## Update Passes
 
@@ -122,7 +122,7 @@ Some locks expose write-only PINs:
 
 LCM handles this uniformly:
 
-- **Managed slots**: resolved via last-set tracking — an occupied-but-unreadable slot is in-sync only while the configured PIN matches the last PIN LCM set on it. A masked write returns `WriteResult.OPTIMISTIC` and sits in `PENDING_CONFIRMATION` until a push event or hard-refresh read confirms occupancy.
+- **Managed slots**: resolved via last-set tracking — an occupied-but-unreadable slot is in-sync only while the configured PIN matches the last PIN LCM set on it. A masked write returns `WriteResult.OPTIMISTIC` and sits in `PENDING_CONFIRMATION` until a push event or hard-refresh read confirms occupancy. If nothing shows it by the deadline, the write is **unconfirmed** rather than failed: the lock's stack could not verify it, which says nothing about whether it landed. The slot reports `unconfirmed`, is not charged toward suspension, and retries after a wait that starts at a minute and doubles per attempt, up to an hour; a changed target is tried at once. A Z-Wave clear the driver reports as unknown (`LockOperationUnconfirmed`) is handled the same way.
 - **Unmanaged slots**: kept as-is — `unreadable` just signals "slot in use."
 
 ## Duplicate Code Detection

@@ -50,7 +50,7 @@ strategy:
 | `show_conditions` | bool | `true` | Show the *Conditions* section in user cards. |
 | `show_lock_status` | bool | `true` | Show the *Lock status* section in user cards. |
 | `show_code_sensors` | bool | `true` | Includes per-lock code sensors in the generated dashboard. In the modern layout this is a no-op (the user card no longer renders per-lock codes); still consumed by the legacy `use_slot_cards: false` entities-card layout. Accepted for backward compatibility either way. |
-| `show_lock_sync` | bool | `true` | Within *Lock status*, show per-lock sync state (in-sync, out-of-sync, syncing, suspended). |
+| `show_lock_sync` | bool | `true` | Within *Lock status*, show per-lock sync state (in-sync, out-of-sync, syncing, confirming, unconfirmed, suspended). |
 | `collapsed_sections` | array of `condition` \| `conditions` \| `lock_status` | `[]` | Sections that start collapsed in user cards. (Both `condition` and `conditions` are accepted for the conditions section.) |
 | `show_per_configuration_lock_cards` | bool | `true` | Append lock-codes cards to each per-config-entry view. |
 | `show_all_lock_cards_view` | bool | `true` | Add the *User Codes* view that shows every lock's full code list. |

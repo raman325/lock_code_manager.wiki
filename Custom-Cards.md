@@ -112,7 +112,7 @@ Displays all code slots for a specific lock — both LCM-managed and unmanaged �
 
 - Shows every slot on the lock with its current code (subject to [Code display modes](#code-display-modes)).
 - Status chips per slot: *Active*, *Inactive*, *Disabled*, *Empty*, *Pending sync*.
-- Sync-status indicators with distinct visual treatment for in-sync, out-of-sync, syncing, and suspended states.
+- Sync-status indicators with distinct visual treatment for in-sync, out-of-sync, syncing, confirming, unconfirmed, and suspended states.
 - LCM-managed slots are clickable: clicking navigates to the slot's config entry view.
 - Unmanaged slots are inline-editable: click the code value to set or clear it. This writes straight to the lock over the websocket API, not through an action — an unmanaged slot is not part of any entry's configuration, so there is no user to address.
 - Reveal/hide button for masked codes when `code_display: masked_with_reveal`.
