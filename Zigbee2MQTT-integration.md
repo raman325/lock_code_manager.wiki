@@ -85,7 +85,7 @@ advanced:
 
 ## Locks that don't report their codes
 
-Some Zigbee locks implement setting PIN codes but not reading them. Lock Code Manager detects these on its own; there is nothing to configure. After five code reads in a row go unanswered from a lock that has never answered one, and the lock still answers whether it is locked, Lock Code Manager remembers that this lock doesn't report its codes, and:
+Some Zigbee locks implement setting PIN codes but not reading them. Lock Code Manager detects these on its own; there is nothing to configure. After five code reads in a row go unanswered from a lock that has never answered one, Lock Code Manager asks the lock whether it is locked, and if it answers, asks one code read again. If that is silent too, Lock Code Manager remembers that this lock doesn't report its codes, and:
 
 - Stops asking for every slot, and asks for one slot about once an hour in case the lock starts answering. The first answer undoes the classification.
 - Treats a slot as in sync when the PIN Lock Code Manager last wrote there matches the configured PIN.
