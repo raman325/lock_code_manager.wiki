@@ -89,7 +89,7 @@ Some Zigbee locks implement setting PIN codes but not reading them. Lock Code Ma
 
 - Stops asking for every slot, and asks for one slot about once an hour in case the lock starts answering. The first answer undoes the classification.
 - Treats a slot as in sync when the PIN Lock Code Manager last wrote there matches the configured PIN.
-- Asks you before adding users to it. Because it can't see the lock's codes, adding a user means treating the slots it can't see as free, and a new user may be given a slot that already holds a code entered at the keypad, overwriting it. For a lock you already manage, the question is a repair (**Settings** > **System** > **Repairs**); while you set up a new entry, the setup dialog asks it. Until you allow it, adding a user to that lock fails with a message pointing to the repair. Your answer is remembered with the lock, and asked again if the lock ever answers and later stops.
+- Asks you before adding users to it. Because it can't see the lock's codes, adding a user means treating the slots it can't see as free, and a new user may be given a slot that already holds a code entered at the keypad, overwriting it. For a lock you already manage, the question is a repair (**Settings** > **System** > **Repairs**); while you set up a new entry, the setup dialog asks it. Until you allow it, adding a user to that lock fails with a message pointing to the repair. Your answer is remembered with the lock. If the lock ever starts answering, it is read like any other lock and the question no longer applies.
 
 A lock that has answered even once is never classified this way. Later silence is treated as the lock being unreachable.
 
