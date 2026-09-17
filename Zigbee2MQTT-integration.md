@@ -66,6 +66,34 @@ Some lock models have `expose_pin` disabled by default. To enable it:
 
 When `expose_pin` is enabled, Lock Code Manager can read back the actual PIN values and verify they match the configured PINs. When disabled, it relies on occupancy status and optimistic updates.
 
+### last_seen (recommended)
+
+Turn on **Last seen** in Zigbee2MQTT. Any format works:
+
+1. Open the Zigbee2MQTT frontend
+2. Go to **Settings** > **Advanced**
+3. Set **Last seen** to `ISO_8601`, `ISO_8601_local` or `epoch` (the default is `disable`)
+
+Or in Zigbee2MQTT's `configuration.yaml`:
+
+```yaml
+advanced:
+  last_seen: ISO_8601
+```
+
+**Why:** some Zigbee locks accept PIN codes but never answer requests to read them back (see [Locks that don't report their codes](#locks-that-dont-report-their-codes)). Before Lock Code Manager decides a lock is one of these, it asks the lock whether it is locked, to make sure the lock is in range rather than just unreachable. Zigbee2MQTT also resends a device's saved state on its own, for example 30 seconds after Home Assistant starts, and without `last_seen` that resend looks the same as a fresh reply. If it arrives while Lock Code Manager is waiting, a lock that is actually out of range can be taken for one that doesn't report its codes. With `last_seen` on, Lock Code Manager ignores replies older than its question.
+
+## Locks that don't report their codes
+
+Some Zigbee locks implement setting PIN codes but not reading them. Lock Code Manager detects these on its own; there is nothing to configure. After five code reads in a row go unanswered from a lock that has never answered one, and the lock still answers whether it is locked, Lock Code Manager remembers that this lock doesn't report its codes, and:
+
+- Stops asking for every slot, and asks for one slot about once an hour in case the lock starts answering. The first answer undoes the classification.
+- Treats a slot as in sync when the PIN Lock Code Manager last wrote there matches the configured PIN.
+- Treats slots it can't see as free when adding a user, so users can still be added.
+- Raises a repair. Because Lock Code Manager can't see the lock's codes, it may give a new user a slot that already holds a code entered at the keypad, overwriting it.
+
+A lock that has answered even once is never classified this way. Later silence is treated as the lock being unreachable.
+
 ## Verified Locks
 
 Zigbee2MQTT lock support is new. The following locks have been tested:
