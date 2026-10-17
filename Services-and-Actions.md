@@ -15,7 +15,7 @@ The actions that concern one person address them **by name**. That is deliberate
 | [`lock_code_manager.set_condition`](#set_condition) | Attach a condition entity (calendar, schedule, etc.) to a person. |
 | [`lock_code_manager.clear_condition`](#clear_condition) | Remove a person's condition entity. |
 | [`lock_code_manager.use_credential`](#use_credential) | Check a code entered outside Home Assistant's reach against a config entry's users, and record the use. |
-| [`lock_code_manager.hard_refresh_usercodes`](#hard_refresh_usercodes) | Re-query the lock for all stored PINs (provider-dependent). |
+| [`lock_code_manager.hard_refresh_usercodes`](#hard_refresh_usercodes) | Re-read every slot on a lock, bypassing any cache. |
 | [`lock_code_manager.generate_pin`](#generate_pin) | Return a cryptographically random PIN that passes safety filtering. |
 | [`lock_code_manager.deobfuscate_log`](#deobfuscate_log) | Reverse `pin#xxxxxxxx` tokens in pasted log text back to plaintext PINs for local debugging. |
 
@@ -39,7 +39,7 @@ Each item in `users`:
 
 | Field | Required | Type | Description |
 |---|---|---|---|
-| `name` | yes | string | The person's name. Must be unique within the entry — and within the call — and cannot contain `\|`. |
+| `name` | yes | string | The person's name. Must be unique within the entry — and within the call. |
 | `pin` | no | string | Their PIN. Required if `enabled` is true, since a slot cannot be programmed without something to program. |
 | `enabled` | no | bool | Whether the person is active. Defaults to `true`. |
 | `condition` | no | entity | A condition entity gating the PIN, same domains as [`set_condition`](#set_condition). |
@@ -268,18 +268,35 @@ Detach a person's condition entity, so their credential always applies.
 
 ## hard_refresh_usercodes
 
-Force LCM to re-query the lock for all stored PINs. Useful when a code was set or cleared outside of LCM (manually at the keypad, by the lock's vendor app, or by another automation) and the cached state has drifted from reality.
+Re-read every slot on the lock, past any cache the lock's integration keeps — including slots LCM does not manage. Useful when a code was set or cleared outside of LCM (at the keypad, in the lock maker's app, or by another automation) and you want LCM and the [lock codes card](Custom-Cards#lock-codes-card-customlcm-lock-codes) to see it now. It also wakes up a lock LCM has been backing off from.
 
-This is a no-op for providers that don't support read-back, and a per-slot bulk read for providers that do (Z-Wave JS, Matter, etc.). See [[Provider State Management|Provider-State-Management]] for which providers support this.
+The refresh runs in the lock's turn, after anything LCM is already doing on that lock.
 
 | Field | Required | Type | Description |
 |---|---|---|---|
 | `entity_id` (target) | yes | lock entity | One or more lock entities to refresh. |
+| `forget_reporting` | no | bool | Defaults to `false`. Forget that this lock has reported a code, then read it again. See below. |
+
+**Errors:** `ServiceValidationError` if none of the targeted locks is managed by LCM. `HomeAssistantError` listing each lock that failed to refresh.
 
 ```yaml
 action: lock_code_manager.hard_refresh_usercodes
 target:
   entity_id: lock.front_door
+```
+
+### forget_reporting
+
+Some locks can't report which codes they hold (see [[Adding and Removing Locks|Adding-and-Removing-Locks#locks-that-cant-report-their-codes]]). LCM remembers, across restarts, whether a lock has ever reported a code; a lock that has is treated as able to report, so a slot it then can't describe counts as taken. If a lock that can't report was mistaken for one that can, new users can't be placed on it. `forget_reporting: true` resets that.
+
+> **⚠️ Only use it on a lock that really can't report its codes.** On a lock that does report its free slots, LCM may place a new user over a code set at the keypad until the lock reports a code again.
+
+```yaml
+action: lock_code_manager.hard_refresh_usercodes
+target:
+  entity_id: lock.garage_side_door
+data:
+  forget_reporting: true
 ```
 
 ---
@@ -339,10 +356,10 @@ pin: "8472"
 **Example — generate and write to a slot's PIN text entity:**
 
 ```yaml
-action: lock_code_manager.generate_pin
-data:
-  length: 6
-response_variable: result
+- action: lock_code_manager.generate_pin
+  data:
+    length: 6
+  response_variable: result
 - action: text.set_value
   target:
     entity_id: text.house_locks_pin_4
@@ -373,7 +390,7 @@ action:
 
 Reverse the masked PIN tokens that LCM writes to logs.
 
-LCM never logs raw PINs — instead it logs `pin#xxxxxxxx` tokens via `mask_pin()`, a deterministic CRC32 over the HA instance ID, slot number, and PIN. That's enough to share logs without leaking PINs, but it also means *you* can't quickly tell which slot a given log line refers to. This action takes pasted log text and substitutes any token that resolves to a currently-configured PIN.
+LCM never logs raw PINs — instead it logs `pin#xxxxxxxx` tokens via `mask_pin()`, a deterministic CRC32 over the HA instance ID, slot number, and PIN. The same PIN in the same slot gives the same token on every lock; a different slot or a different HA instance gives a different one. That's enough to share logs without leaking PINs, but it also means *you* can't quickly tell which slot a given log line refers to. This action takes pasted log text and substitutes any token that resolves to a currently-configured PIN.
 
 > **⚠️ The response contains plaintext PINs.** Don't paste it into public issues, forums, GitHub gists, or shared channels. The wrapped output starts with a `=== BEGIN DEOBFUSCATED — DO NOT SHARE ===` sentinel as a reminder.
 
@@ -408,14 +425,14 @@ summary:
 action: lock_code_manager.deobfuscate_log
 data:
   text: |
-    2026-06-04 11:32:36 WARNING (MainThread) [custom_components.lock_code_manager.providers] Setting usercode on lock.front_door slot 1 (pin=pin#5183eb6b, source=sync)
+    2026-06-04 11:32:36.123 DEBUG (MainThread) [custom_components.lock_code_manager.ha.adapter] Setting usercode on lock.front_door slot 1 (pin=pin#5183eb6b, source=sync)
 response_variable: result
 ```
 
 ```yaml
 # In result.deobfuscated_text:
 === BEGIN DEOBFUSCATED — DO NOT SHARE ===
-2026-06-04 11:32:36 WARNING (MainThread) [custom_components.lock_code_manager.providers] Setting usercode on lock.front_door slot 1 (pin=1234, source=sync)
+2026-06-04 11:32:36.123 DEBUG (MainThread) [custom_components.lock_code_manager.ha.adapter] Setting usercode on lock.front_door slot 1 (pin=1234, source=sync)
 === END DEOBFUSCATED ===
 ```
 

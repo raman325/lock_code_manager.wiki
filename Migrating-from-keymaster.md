@@ -13,36 +13,37 @@ choose or maintain them.
 
 ## Before you start: a few things to know
 
-**Migrate one lock at a time.** Keymaster and LCM both actively sync
-slots against the lock and run drift detection, so if both have a
-config entry pointing at the same lock they'll fight each other. The
+**Migrate one lock at a time.** Keymaster and LCM both write codes to
+the lock's slots, so if both have a config entry pointing at the same
+lock they'll fight each other. The
 steps below have you remove the keymaster entry for a lock *before*
 adding an LCM entry for it. You can keep keymaster installed for any
 other locks you haven't migrated yet — only the per-lock entries need
 to swap.
 
-**Keymaster leaves PINs on the lock.** When you remove a slot from
-keymaster (or remove the keymaster entry for a lock), keymaster stops
-managing the slot but does not clear the PIN from the physical lock.
-That gives you two easy paths once the keymaster entry is gone:
+**Keymaster leaves PINs on the lock — clear them before adding LCM users.**
+When you remove a slot from keymaster (or remove the keymaster entry for a
+lock), keymaster stops managing the slot but does not clear the PIN from the
+physical lock. LCM never touches a code it didn't create: it places users only
+in free slots and leaves keymaster's codes where they are, still working. So:
 
-- **Reuse the codes.** Add a user in LCM for each keymaster slot you want
-  to keep, with the same PIN. LCM allocates slot numbers by reading the lock,
-  so it will land on the occupied slots and re-sync them in place — no cleanup
-  needed. You do not get to pick which number each person gets, and you should
-  not need to.
-- **Start fresh.** Clear the codes from the lock (via your lock
-  integration's clear-code service or the lock's keypad), then
-  configure LCM however you want.
+- If you want to keep the same PINs, clear keymaster's codes from the lock
+  first, then add each person in LCM with their PIN. LCM writes its own copy
+  in a free slot. Leaving keymaster's copy in place doesn't work: on a lock
+  that can read its codes, LCM refuses a PIN that is already in another slot,
+  and turns that user off with a *Slot disabled* repair.
+- If you start fresh with new PINs, still clear the old codes, or they keep
+  opening the door.
 
-Either way works. Starting fresh is the tidier option if your keymaster slots
-grew organically, since LCM will pack users into the lowest free numbers.
+Either way, clear them with your lock integration's clear-code service (e.g.
+`zwave_js.clear_lock_usercode`), the lock's keypad, or the
+[lock codes card](https://github.com/raman325/lock_code_manager/wiki/Custom-Cards#lock-codes-card-customlcm-lock-codes),
+which shows codes LCM doesn't manage and lets you clear them. You don't pick
+slot numbers in LCM, and you don't need to.
 
 **One thing LCM does that keymaster does not:** removing a user clears their
 PIN from the lock. Keymaster leaves it programmed, which is how locks
-accumulate codes nobody can account for. If your lock already has some, LCM
-asks about them once — see
-[[Upgrading to 5.0#unmanaged-codes|Upgrading-to-5.0#unmanaged-codes]].
+accumulate codes nobody can account for.
 
 ## Feature mapping
 
@@ -59,7 +60,7 @@ asks about them once — see
 | `autolock_enabled` + day/night minimums | [Auto Re-lock][bp-autolock] blueprint |
 | Parent / child lock relationships (one primary, others bolted on) | One LCM entry listing multiple `lock.*` entities as peers — no primary/secondary hierarchy |
 | Auto-generated keymaster Lovelace dashboard | LCM ships its own dashboard / view / section strategies — see [UI Strategies][ui-strategies] |
-| Akuvox, Schlage, Z-Wave providers | Same — plus Matter, ZHA, Zigbee2MQTT, and Virtual |
+| Akuvox, Schlage, Z-Wave providers | Same — plus Matter, ZHA, Zigbee2MQTT, Z-Wave JS UI (MQTT), and Virtual |
 
 [bp-notifier]: https://github.com/raman325/lock_code_manager/wiki/Blueprints#slot-usage-notifier
 [bp-limiter]: https://github.com/raman325/lock_code_manager/wiki/Blueprints#slot-usage-limiter
@@ -95,16 +96,20 @@ share slot definitions and become a single LCM entry.
 you're migrating. (For a parent/child group, delete each entry.)
 
 This is what frees the lock so LCM can take over. Keymaster won't clear
-the codes on the lock — they stay set — but its drift-detection coordinator
-stops, which is the only way to avoid a tug-of-war once LCM starts
-syncing.
+the codes on the lock — they stay set — but it stops writing to the lock,
+which is the only way to avoid a tug-of-war once LCM starts syncing.
 
-### 3. (Optional) Clear stale PINs from the lock
+### 3. Clear keymaster's PINs from the lock
 
-Skip this if you plan to reuse the same slot numbers in LCM — LCM will
-re-sync them on first run. Otherwise, use your lock integration's
-clear-code service (e.g. `zwave_js.clear_lock_usercode` for Z-Wave) or
-the lock's keypad to wipe the codes keymaster previously set.
+Use your lock integration's clear-code service (e.g.
+`zwave_js.clear_lock_usercode` for Z-Wave) or the lock's keypad to wipe the
+codes keymaster set. LCM won't clear or reuse them for you (see
+[Before you start](#before-you-start-a-few-things-to-know)), and a person
+whose PIN is still in a keymaster slot can't be given the same PIN in LCM.
+
+If you add this lock to an LCM entry that already has users, and the lock
+still holds codes in the slots those users hold, LCM refuses to add the lock
+until those slots are cleared.
 
 ### 4. Install Lock Code Manager (first lock only)
 
@@ -194,17 +199,6 @@ Repeat steps 1–3 and 5–10 for the next lock. Once every keymaster entry
 is gone you can uninstall keymaster from HACS, but there's no rush —
 it's harmless once it has no entries.
 
-### Cleaning up non-overlapping slots
-
-If you mapped a keymaster slot range onto a different LCM slot range
-(say keymaster managed 1–10 and you configured LCM for 11–20), the
-original 1–10 slots still have their old PINs on the lock. Either:
-
-- Clear them using your lock integration's clear-code service or the
-  lock's keypad, or
-- Add slots 1–10 to LCM and leave `enabled` off — LCM will clear them
-  on the next sync.
-
 ## Provider notes
 
 | Provider | Keymaster | LCM |
@@ -215,6 +209,7 @@ original 1–10 slots still have their old PINs on the lock. Either:
 | Matter | ❌ | ✅ — [Matter integration](https://github.com/raman325/lock_code_manager/wiki/Matter-integration) |
 | ZHA | ❌ | ✅ — [ZHA integration](https://github.com/raman325/lock_code_manager/wiki/ZHA-integration) |
 | Zigbee2MQTT (MQTT) | ❌ | ✅ — [Zigbee2MQTT integration](https://github.com/raman325/lock_code_manager/wiki/Zigbee2MQTT-integration) |
+| Z-Wave JS UI (MQTT) | ❌ | ✅ — [Z-Wave JS UI (MQTT)](https://github.com/raman325/lock_code_manager/wiki/Z-Wave-JS-UI-(MQTT)) |
 | Virtual (testing) | ❌ | ✅ — [Virtual integration](https://github.com/raman325/lock_code_manager/wiki/Virtual-integration) |
 
 If you're on a provider keymaster supports, the move is transparent at the

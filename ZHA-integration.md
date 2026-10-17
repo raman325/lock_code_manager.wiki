@@ -6,7 +6,7 @@ Lock Code Manager supports Zigbee locks connected through the [ZHA](https://www.
 
 Lock Code Manager communicates directly with the lock's zigpy DoorLock cluster through ZHA. PIN codes are read, set, and cleared using the standard ZCL DoorLock cluster commands (`get_pin_code`, `set_pin_code`, `clear_pin_code`).
 
-PIN codes are **readable** on most Zigbee locks — the lock returns the actual PIN value, not a masked placeholder. This enables full sync verification without relying on optimistic updates.
+PIN codes are **readable** on most Zigbee locks — the lock returns the actual PIN value, not a masked placeholder. This lets Lock Code Manager confirm each write by reading the PIN back. Some locks can't report their codes at all (see [Locks that can't report their codes](#locks-that-cant-report-their-codes)).
 
 ## Requirements
 
@@ -33,13 +33,17 @@ Lock Code Manager subscribes to the DoorLock cluster as a zigpy listener and rec
 
 ### Programming Event Detection
 
-Not all locks support programming event notifications. Lock Code Manager automatically detects support by reading the lock's event mask attributes (`keypad_programming_event_mask`, `rf_programming_event_mask`, `rfid_programming_event_mask`). If no mask attributes have non-zero values, Lock Code Manager falls back to hourly drift detection polling to catch out-of-band changes.
+Not all locks support programming event notifications. Lock Code Manager automatically detects support by reading the lock's event mask attributes (`keypad_programming_event_mask`, `rf_programming_event_mask`, `rfid_programming_event_mask`). If no mask attributes have non-zero values, Lock Code Manager re-reads the lock's slots once an hour to catch changes made outside Home Assistant.
 
 ## Limitations
 
-- **No user names**: The ZCL DoorLock cluster does not have a concept of user names attached to PIN slots. The `name` parameter in `async_set_usercode` is accepted but ignored by the lock hardware.
+- **No user names**: The ZCL DoorLock cluster does not have a concept of user names attached to PIN slots, so user names are not stored on the lock.
 - **Sequential slot queries**: PIN codes are fetched one slot at a time. This is slower than a bulk read but necessary because the DoorLock cluster only supports per-slot queries.
-- **Programming event support varies**: Some lock models do not fire programming event notifications. Lock Code Manager detects this and enables drift detection as a fallback.
+- **Programming event support varies**: Some lock models do not fire programming event notifications. Lock Code Manager detects this and re-reads the lock hourly instead.
+
+## Locks that can't report their codes
+
+Some Zigbee locks accept PIN codes but answer every read with user status `0xFF` ("not supported"). Lock Code Manager detects these on its own and handles them the same way as on Zigbee2MQTT: it treats the slots it can't see as free, warns you when you add the lock or add users that any code set at the keypad in the slots it uses will be replaced, and shows those slots on the lock card as **Not reported**. See [Locks that can't report their codes](Zigbee2MQTT-integration#locks-that-cant-report-their-codes) on the Zigbee2MQTT page for details, including how to reset this with the `forget_reporting` option of `lock_code_manager.hard_refresh_usercodes`.
 
 ## Verified Locks
 

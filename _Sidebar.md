@@ -1,6 +1,7 @@
 **[[Home]]**
 
 **Getting Started**
+- [[Upgrading to 7.0|Upgrading-to-7.0]]
 - [[Upgrading to 6.0|Upgrading-to-6.0]]
 - [[Upgrading to 5.0|Upgrading-to-5.0]]
 - [[Configuration Structure|Configuration-Structure]]
@@ -31,6 +32,7 @@
 
 **Troubleshooting**
 - [[Troubleshooting]]
+- [[Repair Issues|Repair-Issues]]
 - [[Debug Logs|Troubleshooting-Debug-Logs]]
 - [[Device Diagnostics|Troubleshooting-Device-Diagnostics]]
 - [[Browser Console Logs|Troubleshooting-Browser-Console-Logs]]

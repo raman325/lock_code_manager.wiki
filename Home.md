@@ -6,6 +6,7 @@ Welcome to the Lock Code Manager wiki!
 
 - [[Configuration-Structure]] - Users, locks, and the fields each user has
 - [[Adding-and-Removing-Locks]] - Add, remove and replace the locks a configuration manages
+- [[Upgrading-to-7.0]] - The new sync engine, codes LCM leaves alone, locks that can't report their codes, and what to check after upgrading
 - [[Upgrading-to-6.0]] - Users on the entry's page, the removed slot-addressed actions and event, and what to change first
 - [[Upgrading-to-5.0]] - What changed when configuration became user-centric, and how to upgrade safely
 - [[Migrating-from-keymaster]] - Step-by-step guide for switching from keymaster to LCM
@@ -28,7 +29,7 @@ Welcome to the Lock Code Manager wiki!
 ## Advanced
 
 - [[Advanced-Usage]] - Managing multiple config entries and automation tips
-- [[Architecture]] - How providers, coordinators and the config entry fit together
+- [[Architecture]] - How providers, the per-lock sync worker and the config entry fit together
 
 ## Development
 
@@ -39,6 +40,7 @@ Welcome to the Lock Code Manager wiki!
 ## Troubleshooting
 
 - [[Troubleshooting]] - Guidance for diagnosing issues and filing bug reports
+- [[Repair-Issues]] - What each Lock Code Manager repair means and how to resolve it
 - [[Troubleshooting-Debug-Logs]] - How to enable debug logging for LCM
 - [[Troubleshooting-Device-Diagnostics]] - How to download diagnostics for your lock device
 - [[Troubleshooting-Browser-Console-Logs]] - How to capture browser console logs for frontend issues

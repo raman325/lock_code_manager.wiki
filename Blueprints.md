@@ -391,6 +391,11 @@ All three see the same uses. The difference is what they trigger on:
 | `name` | The user whose credential was used |
 | `source` | The entity ID where the credential was entered |
 | `target` | The entity ID it was used against |
+| `credential_type` | The kind of credential presented, e.g. `pin` |
+| `operation` | What the device did with it: `unlock`, `lock`, or `unknown` |
+| `config_entry_id` | The ID of the Lock Code Manager configuration |
+| `config_entry_title` | The title of that configuration |
+| `timestamp` | Date and time the event occurred (YYYY-MM-DD HH:MM:SS) |
 
 This is the blueprint to use for an external keypad opening something Lock Code Manager doesn't manage — a cover, a relay, an alarm panel. See [[External Keypads|External-Keypads]].
 
@@ -429,5 +434,6 @@ Your actions can reference these variables in templates:
 | `lock_name` | Friendly name of the lock where the credential was used |
 | `timestamp` | Date and time the event occurred (YYYY-MM-DD HH:MM:SS) |
 | `operation` | What the device did with the credential: `unlock`, `lock`, or `unknown` |
+| `credential_type` | The kind of credential presented, e.g. `pin` |
 
 > **Note:** Requires a lock that reports credential use (produces `*_credential_used` events; `*_code_slot_*_pin_used` before 5.0). Uses `mode: queued` with max 10 to handle rapid successive uses.

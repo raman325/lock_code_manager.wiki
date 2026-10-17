@@ -40,81 +40,71 @@ panel, or anything else the caller associates it with.
 > | `action_text`, `notification_source`, `state`, `from`, `to` | `operation`, plus the target entity's own state |
 > | `extra_data` | *(dropped — read the source or target entity directly)* |
 
-# Slot Event Entities
+# User Event Entities
 
-Each user has an associated **event entity** that fires when their credential is used.
+Each user has an **event entity** that records every use of their credential —
+the same uses that fire `lock_code_manager_credential_used`, including ones
+reported through [`use_credential`](Services-and-Actions#use_credential). It is
+named after the user, e.g. `event.all_locks_raman_credential_used`
+("Raman Credential used").
 
-> **Renamed in 5.0.** The entity is named after the user rather than a slot
-> number, and its key changed from `pin_used` to `credential_used` — it
-> reports a *credential* being used, ahead of credential types beyond PINs.
-> An entity that was `event.all_locks_code_slot_1` is now
-> `event.all_locks_raman_credential_used`, named "Credential used".
->
-> The upgrade lists every rename in a notification. The examples below use the
-> pre-5.0 IDs; substitute your own. See [[Upgrading to 5.0|Upgrading-to-5.0]].
+> **Renamed in 5.0.** The entity was named after a slot number, and its key was
+> `pin_used`. An entity that was `event.all_locks_code_slot_1` is now
+> `event.all_locks_raman_credential_used`. See
+> [[Upgrading to 5.0|Upgrading-to-5.0]].
 
-## Event Types (v1.0.0+)
+The entity's state is the time of the last use. It stays available whenever the
+config entry is loaded, even if every lock is unreachable, because a use need
+not come from a lock.
 
-**Breaking change:** The `event_types` attribute now contains **lock entity IDs** instead of the generic `pin_used` type.
-
-When a PIN is used, the `event_type` will be the entity ID of the lock where the PIN was used (e.g., `lock.front_door`).
-
-### Event Entity Attributes
+## Event Entity Attributes
 
 | Attribute | Description |
 |-----------|-------------|
-| `event_types` | List of lock entity IDs that support code slot events |
-| `event_type` | The lock entity ID where the PIN was last used |
-| `unsupported_locks` | Locks that don't support code slot events (e.g., Virtual locks) |
+| `event_types` | The kinds of credential a use can be: `pin`, plus any other kinds the entry's locks report (e.g. `rfid`, `fingerprint`). |
+| `event_type` | The kind of credential presented in the last use, e.g. `pin`. |
+| `name` | The user whose credential was used. |
+| `config_entry_id`, `config_entry_title` | The entry they belong to. |
+| `source` | Where the credential was entered. |
+| `target` | What it was used against — usually a lock, but it can be any entity. |
+| `credential_type` | Same as `event_type`. |
+| `operation` | What the device did with it: `unlock`, `lock`, or `unknown`. |
+| `code_slot` | The user's slot number. Bookkeeping only — prefer the user's name. |
 
-### Automation Examples
+Everything from `name` to `operation` is the last `lock_code_manager_credential_used`
+payload, unchanged.
 
-**Trigger on any lock:**
+## Automation Examples
+
+**Trigger on any use:**
 
 ```yaml
-trigger:
-  - platform: state
-    entity_id: event.lock_code_manager_code_slot_1
-action:
-  - service: notify.mobile_app
+triggers:
+  - trigger: state
+    entity_id: event.all_locks_raman_credential_used
+    not_from: unavailable
+actions:
+  - action: notify.mobile_app
     data:
-      message: "Code slot 1 was used on {{ trigger.to_state.attributes.event_type }}"
+      message: >-
+        Raman used a {{ trigger.to_state.attributes.event_type }} on
+        {{ state_attr(trigger.to_state.attributes.target, 'friendly_name') }}
 ```
 
-**Trigger on a specific lock:**
+**Only for a specific lock:**
 
 ```yaml
-trigger:
-  - platform: state
-    entity_id: event.lock_code_manager_code_slot_1
-    attribute: event_type
-    to: lock.front_door
+triggers:
+  - trigger: state
+    entity_id: event.all_locks_raman_credential_used
+    not_from: unavailable
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.target == 'lock.front_door' }}"
 ```
 
-### Migration from v0.9.x
+`event_type` is the kind of credential, not the lock, so don't trigger on
+`attribute: event_type` with a lock entity ID; read `target` instead.
 
-If you had automations triggering on `event_type: pin_used`, update them:
-
-**Before (v0.9.x):**
-```yaml
-trigger:
-  - platform: state
-    entity_id: event.lock_code_manager_code_slot_1
-    attribute: event_type
-    to: pin_used
-```
-
-**After (v1.0.0+):**
-```yaml
-# Trigger on any lock
-trigger:
-  - platform: state
-    entity_id: event.lock_code_manager_code_slot_1
-
-# Or trigger on a specific lock
-trigger:
-  - platform: state
-    entity_id: event.lock_code_manager_code_slot_1
-    attribute: event_type
-    to: lock.front_door
-```
+To cover every user at once, trigger on the `lock_code_manager_credential_used`
+event, or use the [Credential Used](Blueprints#credential-used) blueprint.

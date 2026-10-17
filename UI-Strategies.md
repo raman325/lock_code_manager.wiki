@@ -50,7 +50,7 @@ strategy:
 | `show_conditions` | bool | `true` | Show the *Conditions* section in user cards. |
 | `show_lock_status` | bool | `true` | Show the *Lock status* section in user cards. |
 | `show_code_sensors` | bool | `true` | Includes per-lock code sensors in the generated dashboard. In the modern layout this is a no-op (the user card no longer renders per-lock codes); still consumed by the legacy `use_slot_cards: false` entities-card layout. Accepted for backward compatibility either way. |
-| `show_lock_sync` | bool | `true` | Within *Lock status*, show per-lock sync state (in-sync, out-of-sync, syncing, confirming, unconfirmed, suspended). |
+| `show_lock_sync` | bool | `true` | Within *Lock status*, show per-lock sync state (synced, out of sync, syncing, suspended). |
 | `collapsed_sections` | array of `condition` \| `conditions` \| `lock_status` | `[]` | Sections that start collapsed in user cards. (Both `condition` and `conditions` are accepted for the conditions section.) |
 | `show_per_configuration_lock_cards` | bool | `true` | Append lock-codes cards to each per-config-entry view. |
 | `show_all_lock_cards_view` | bool | `true` | Add the *User Codes* view that shows every lock's full code list. |
@@ -136,12 +136,14 @@ For dashboards using `type: sections` views, LCM provides two strategies that ea
 
 **Type:** `custom:lock-code-manager-slot`
 
-Renders a single slot card.
+Renders a single [user card](Custom-Cards#user-card-customlcm-user). Identify the user with `user_entity_id`, `name`, or (deprecated) `slot`; if more than one is given, `user_entity_id` wins, then `name`.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `config_entry_id` | string | — *(required)* | LCM config entry that owns the slot. |
-| `slot` | int | — *(required)* | Slot number to render. |
+| `config_entry_id` | string | — *(required)* | LCM config entry the user belongs to. |
+| `user_entity_id` | string | — | An entity belonging to the user to display. Survives renames. Give this, `name`, or (deprecated) `slot`. |
+| `name` | string | — | The user to display, matched ignoring case and punctuation. |
+| `slot` | int | — | *Deprecated.* The user's slot number. Still accepted; prefer `user_entity_id` or `name`. |
 | `code_display` | `masked` \| `unmasked` \| `masked_with_reveal` | `masked_with_reveal` | Code-display mode. |
 | `use_slot_cards` | bool | `true` | Use the modern slot card vs. legacy entities card. |
 | `show_conditions` | bool | `true` | Show the *Conditions* section. |
@@ -160,11 +162,11 @@ views:
       - strategy:
           type: custom:lock-code-manager-slot
           config_entry_id: 01HZK9X4GR3PQ8YFAB6V0CZ7TM
-          slot: 1
+          name: Raman
       - strategy:
           type: custom:lock-code-manager-slot
           config_entry_id: 01HZK9X4GR3PQ8YFAB6V0CZ7TM
-          slot: 2
+          user_entity_id: switch.all_locks_guest_enabled
           collapsed_sections: [lock_status]
 ```
 

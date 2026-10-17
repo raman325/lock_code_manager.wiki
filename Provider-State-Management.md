@@ -1,59 +1,94 @@
 # Provider State Management
 
-This guide explains how Lock Code Manager providers expose user/credential state to the coordinator and the sync seam: the domain model providers speak in, the three update modes (push / poll / drift), and the exception-routing contract.
+This guide explains how a Lock Code Manager provider exposes user/credential state to the core: how the core calls a provider, the rules a read must follow, push / poll / drift, the exception contract, and the optional hooks. For the core itself, see [[Architecture]].
 
 ## Overview
 
-The `LockUsercodeUpdateCoordinator` manages state through three update modes:
+Every lock has one `LockWorker` (`sync/worker.py`) that owns every exchange with it. The worker does not call providers directly: `ProviderPort` (`ha/adapter.py`) wraps a `BaseLock` and gives the worker a read, a write, and pushes. The provider is also handed a small stand-in coordinator (`ProviderCoordinator` in `providers/_base.py`) that turns its pushes and refresh requests into worker jobs.
 
-| Mode | Mechanism | When to Use |
-| ---- | --------- | ----------- |
-| **Poll for updates** | Periodic `async_get_usercodes()` | Integrations without real-time events (Akuvox, Schlage, Virtual) |
-| **Push for updates** | Real-time event subscription | Integrations with push (Z-Wave JS, Matter, ZHA, Zigbee2MQTT) |
-| **Poll for drift** | Periodic `async_hard_refresh_codes()` | Catch out-of-band changes (keypad, other controllers) |
+What the core calls on a provider:
 
-All modes include an initial poll to populate coordinator data.
+| Core action | Provider call |
+| --- | --- |
+| Read slots (first read, read-back, poll, drift, probe) | `async_get_usercodes(slots)`, or `async_hard_refresh_codes(slots)` when `fresh_read_is_hard_refresh` is `True` |
+| Put a PIN in a slot | `async_set_usercode(slot, pin, name, source="sync")` |
+| Clear a slot | `async_clear_usercode(slot)` |
+| Release a slot no entry manages any more | `async_release_managed_slot(slot, written=...)` |
+| `hard_refresh_usercodes` service | `async_hard_refresh_codes()` (unscoped), then a read |
+| Before any read or write, if the provider never finished setup | `async_internal_is_reachable()`, which retries a deferred setup |
 
-> **Important**: even with push enabled, you must implement `async_get_users()` — it backs the default `async_get_usercodes()` projection the coordinator calls for the initial load and any manual refresh request.
+`async_set_usercode` and `async_clear_usercode` are `BaseLock` orchestration over the primitives you implement (`async_set_credential`, `async_delete_credential`, and for native-user locks `async_set_user`). Do not override them.
 
-## Coordinator Data Model
+Writes are serialized, paced and timed by the worker, not the provider. After every write the worker reads the slot back, and that read decides whether the slot is in sync.
 
-Coordinator data is `dict[CredentialAddress, SlotCredential]`. A `CredentialAddress` is `(user_ref, credential_type)` — LCM's own keyspace naming which managed user and which kind of credential. `user_ref` is the user's slot number, kept as internal bookkeeping (the user-facing identity is the user's name). Providers never build addresses: they report slot-keyed `dict[int, SlotCredential]` maps and the coordinator lifts them into the address keyspace via `pin_address(slot)`. Each `SlotCredential` is one of:
+## Reads
 
-- `SlotCredential.empty()` — slot has no credential
-- `SlotCredential.unreadable()` — slot is occupied but the value is masked or write-only
-- `SlotCredential.known(pin)` — slot has this readable PIN value
+### Never a cache
 
-Providers expose this in two ways:
+A write is confirmed by reading its slot back. If the read comes from a cache that still holds the old value, a write that worked counts as a failure. So **the read the core makes must ask the lock**.
 
-1. **`async_get_users(slots=None) -> list[User]`** — return a list of `User` objects each carrying `credentials: list[Credential]`. The base class's `async_get_usercodes()` projects these to `dict[int, SlotCredential]` via each user's PIN credentials. Native-user providers map the lock's actual users; slot-only providers synthesize a single-credential user per occupied slot using `user_from_slot(slot, state)`. `slots` names which credential indices to report on (`None` means the slots this integration manages); providers that ask the lock one index at a time must honour it, whole-lock readers may ignore it.
-2. **`async_get_usercodes(slots=None) -> dict[int, SlotCredential]`** (default-implemented) — the projection layer. Override only if you have a faster path to slot data than walking users.
+- If `async_get_usercodes` / `async_get_users` asks the device every time, nothing more is needed.
+- If your plain read serves a cache (Z-Wave JS reads the driver's value cache), set `fresh_read_is_hard_refresh = True` and make `async_hard_refresh_codes(slots)` re-read the device. The core then reads through it.
+- If the device can't be read at all for a slot, leave that slot out (or mark it silent, below). The write is then trusted rather than contradicted.
+
+A cached view can still reach the core as a push.
+
+### The `slots` argument
+
+`async_get_users(slots=None)` and `async_get_usercodes(slots=None)` take the slots to report on; `None` means `self.managed_slots`. A provider that asks the lock about one index per round trip **must** honor it — the core asks for one or two slots for a read-back. A provider that reads the whole lock in one call may ignore it; the result may exceed the scope.
+
+`async_hard_refresh_codes(slots=None)` re-reads `slots` from the device (`None` means everything) but always returns the full projection, every managed slot included. A provider with a cache re-reads only `slots` and projects the rest from the cache.
+
+### Choosing the `SlotCredential`
+
+Getting this right is the whole job of a read. The wrong state is a defect, not an inaccuracy.
+
+- `SlotCredential.known(pin)` — the lock holds this code **and is accepting it**. A code the lock is refusing must not be reported this way: the slot would read in sync while the door stays shut.
+- `SlotCredential.empty()` — **confirmed clear**. Only an explicit "nothing here" from the lock earns it. The core treats it as proof a clear landed, and allocation treats the index as free to hand out.
+- `SlotCredential.unreadable()` — something is there and its value can't be trusted: a write-only code, a status you can't interpret, a slot the lock reports as disabled.
+
+When in doubt, `unreadable()`. It costs a user one slot number; the other two mistakes cost them the code on their door.
+
+### Saying the lock said nothing
+
+Some reads reach the lock but learn nothing about a slot. Set these on the provider during each read (the port resets them before every read):
+
+| Attribute | Meaning |
+| --- | --- |
+| `last_silent_slots: frozenset[int]` | Slots asked about that the lock said nothing about. The core reads them as silent, not unreadable. If every slot asked about is silent on a lock that has answered before, the read counts as no answer. |
+| `last_cannot_tell_slots: frozenset[int]` | Of those, the slots the lock **answered** to say it cannot tell what they hold (Zigbee2MQTT `not_supported_255`, ZHA user status `0xFF`). An answer, not an outage. |
+| `last_foreign_slots: frozenset[int]` | Set by the base projection on native-user locks with user records: slots where only an untagged user holds a PIN. The core reads them as empty for that slot (someone else's code). |
+
+A lock no read has ever described a slot of is one that "can't report its codes"; the config flows warn the user about it. See [[Architecture]].
+
+### Read lag
+
+`read_lag: ClassVar[float]` (default `0.0`) is how many seconds a read can trail a write — Schlage's cloud can serve the table from before the write. Until then, the slot just written reads as silent and the write is trusted.
 
 ## Provider Architecture
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
-│                LockUsercodeUpdateCoordinator                    │
+│           LockWorker (sync/worker.py) via ProviderPort          │
 ├─────────────────────────────────────────────────────────────────┤
-│  data: dict[CredentialAddress, SlotCredential]                  │
-├─────────────────────────────────────────────────────────────────┤
-│  async_get_usercodes()                 # poll method            │
-│  push_update({slot: SlotCredential})   # push entry point       │
-│  _async_drift_check()                  # hard refresh timer     │
-│  _async_connection_check()             # connection poll timer  │
+│  read(slots)      -> async_get_usercodes / async_hard_refresh_codes
+│  write(slot, pin) -> async_set_usercode / async_clear_usercode  │
+│                      / async_release_managed_slot               │
+│  pushes           <- self._push_credential_update(slot, cred)   │
 └─────────────────────────────────────────────────────────────────┘
                               │
-                              │ calls (via BaseLock seam)
+                              │ calls
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                         BaseLock                                │
 ├─────────────────────────────────────────────────────────────────┤
 │  Properties:                                                    │
+│    domain: str                          # integration domain    │
 │    supports_push: bool                  # opt in to push mode   │
 │    supports_native_users: bool          # user lifecycle path   │
 │    credential_index_follows_slot: bool  # slot IS device index  │
-│    usercode_scan_interval: timedelta    # polling interval      │
-│    hard_refresh_interval: timedelta     # drift detection       │
+│    usercode_scan_interval: timedelta    # poll (non-push only)  │
+│    hard_refresh_interval: timedelta     # drift read            │
 │    connection_check_interval: timedelta # connection polling    │
 ├─────────────────────────────────────────────────────────────────┤
 │  Always implement:                                              │
@@ -61,18 +96,22 @@ Providers expose this in two ways:
 │    async_set_credential(user_id, credential, pin, ...)          │
 │        -> WriteResult                                           │
 │    async_delete_credential(ref) -> bool                         │
+│    async_hard_refresh_codes(slots=None)                         │
+│        -> dict[int, SlotCredential]                             │
 ├─────────────────────────────────────────────────────────────────┤
 │  Native-user providers also implement:                          │
 │    async_set_user(user) -> SetUserResult                        │
 │    async_delete_user(user_id) -> None                           │
 │    async_get_capabilities() -> LockCapabilities                 │
+│    async_release_managed_slot(slot, *, written=False)           │
 ├─────────────────────────────────────────────────────────────────┤
 │  Optional:                                                      │
 │    async_is_integration_connected()     # default: entry LOADED │
-│    async_hard_refresh_codes()           # re-fetch from device  │
+│    async_is_device_available()          # default: True         │
+│    async_setup(config_entry)            # listeners, one-time   │
 │    setup_push_subscription()            # set up listeners      │
 │    teardown_push_subscription()         # clean up listeners    │
-│    async_release_managed_slot(slot)     # slot teardown hook    │
+│    describe_link_health() -> str | None # appended to repairs   │
 └─────────────────────────────────────────────────────────────────┘
                               │
                               │ implements
@@ -91,52 +130,36 @@ Providers split into two flavors based on the lock's user model:
 
 The seam (`_set_credential` / `_delete_credential` in `BaseLock`) routes the orchestration automatically; you just implement the primitives.
 
-Orthogonal to this split is `credential_index_follows_slot`: `True` (the default) when the LCM slot number IS the lock's credential index (Z-Wave, every slot-only provider), so out-of-range slots are rejected before the write; `False` when the lock allocates its own index (Matter), making the slot number an LCM-side label with no device-side bound.
+Orthogonal to this split is `credential_index_follows_slot`: `True` (the default) when the LCM slot number IS the lock's credential index (Z-Wave, every slot-only provider), so out-of-range slots are refused before anything is sent; `False` when the lock allocates its own index (Matter), making the slot number an LCM-side label with no device-side bound.
 
 ## Update Modes
 
-### Poll Mode (Default)
+`ProviderPort` schedules the provider's reads; each one is a worker job that reads every slot the worker tracks.
 
-The coordinator periodically calls `async_get_usercodes()` at `usercode_scan_interval`.
+### Poll
 
-**Flow**:
-
-1. Timer fires at `usercode_scan_interval`
-2. Coordinator calls `async_internal_get_usercodes()`
-3. Base class applies rate limiting, then calls `async_get_usercodes()` (which by default projects `async_get_users()`)
-4. Provider returns current credential state
-5. Coordinator updates `data` and notifies listening entities
-
-**When to use**: integrations without push event support.
-
-**Example**:
+For providers with `supports_push = False`, a read every `usercode_scan_interval`. Home Assistant's "Disable polling" system option turns it off when every entry listing the lock has it set.
 
 ```python
 class MyLock(BaseLock):
     @property
     def usercode_scan_interval(self) -> timedelta:
         return timedelta(minutes=1)
-
-    @property
-    def hard_refresh_interval(self) -> timedelta | None:
-        return None  # No separate drift check needed
 ```
 
-### Push Mode
+### Push
 
-For integrations that emit real-time events (Z-Wave value updates, Matter LockUserChange, ZHA programming events, Zigbee2MQTT MQTT messages).
+For integrations that emit real-time events (Z-Wave value updates, Matter LockUserChange, ZHA programming events, Zigbee2MQTT MQTT messages). There is no scan poll for a push provider.
 
 **Flow**:
 
 1. Provider subscribes to integration events in `setup_push_subscription()`
 2. An event fires
 3. Provider's handler resolves the LCM slot (for native-user providers under the tag identity model, this means walking `userIndex → user.name → lcm:<slot>:` tag) and the `SlotCredential` value
-4. Provider calls `self._push_credential_update(slot, credential)` (forwards to `coordinator.push_update`)
-5. Coordinator merges and notifies entities immediately
+4. Provider calls `self._push_credential_update(slot, credential)`
+5. The worker takes it as a push job for that slot, in order
 
-**When to use**: any integration with push. Cuts polling overhead and gives the UI real-time feedback.
-
-**Example**:
+A push may come from a cache, so the core never treats it as a fresh read (it does not reset a slot's tries). A push about the slot the provider is writing at that moment is ignored as the write's own echo.
 
 ```python
 class MyLock(BaseLock):
@@ -146,38 +169,37 @@ class MyLock(BaseLock):
 
     @property
     def hard_refresh_interval(self) -> timedelta | None:
-        return timedelta(hours=1)  # Still recommended for drift
+        return timedelta(hours=1)  # the only periodic read a push provider gets
 ```
 
-### Drift Detection
+### Drift
 
-Drift detection re-reads the lock to catch changes the push path missed (keypad-enrolled codes, races, other controllers).
+A read every `hard_refresh_interval`, push or not (`None` disables it). It catches changes nothing pushed: keypad-enrolled codes, other controllers, a subscription that drifted off. It is a plain read through the worker, like any other.
 
-**Flow**:
+### Hard refresh
 
-1. Timer fires at `hard_refresh_interval`
-2. Coordinator calls `async_internal_hard_refresh_codes()`
-3. Provider queries the device directly, bypassing any cache (`async_hard_refresh_codes()`)
-4. Coordinator updates and notifies entities if anything changed
+The `hard_refresh_usercodes` service runs a probe read (which also brings a lock that is backing off back), then your unscoped `async_hard_refresh_codes()` in the lock's turn, then a read of the tracked slots. Use the unscoped call to re-read the whole lock, unmanaged slots included. With `forget_reporting: true` the service first forgets that the lock was ever seen describing a slot.
 
-**When to use**:
-
-- Codes can be changed outside Home Assistant
-- The integration caches values that can go stale
-- You want a backstop even with push mode
-
-## Interval Properties
+## Interval and Hook Properties
 
 | Property | Default | Purpose |
 | -------- | ------- | ------- |
-| `supports_push` | `False` | Opt-in to push mode (disables polling for updates; polling for drift still applies) |
-| `supports_native_users` | `False` | Opt-in to the user lifecycle path |
-| `credential_index_follows_slot` | `True` | Whether the LCM slot number is the device credential index (`False` = lock allocates its own, e.g. Matter; disables the slot-capacity bounds check) |
-| `usercode_scan_interval` | 1 minute | How often to poll for updates (ignored if `supports_push=True`) |
-| `hard_refresh_interval` | `None` | How often to hard refresh for drift detection (`None` = disabled) |
-| `connection_check_interval` | 30 seconds | How often to check connection state (`None` = disabled, used when the integration emits config-entry state changes) |
+| `supports_push` | `False` | Opt in to push mode (no scan poll; the drift read still applies) |
+| `supports_native_users` | `False` | Opt in to the user lifecycle path |
+| `credential_index_follows_slot` | `True` | Whether the LCM slot number is the device credential index (`False` = lock allocates its own, e.g. Matter; disables the slot-capacity check) |
+| `usercode_scan_interval` | 1 minute | How often to poll (ignored if `supports_push=True`) |
+| `hard_refresh_interval` | `None` | How often to run the drift read (`None` = disabled) |
+| `connection_check_interval` | 30 seconds | How often to call `async_internal_is_reachable()` (`None` = disabled, for integrations whose config-entry state changes drive reconnects) |
+| `supports_code_slot_events` | `True` | Whether the lock reports which slot was used. Diagnostics only |
+| `fresh_read_is_hard_refresh` (class var) | `False` | The core reads through `async_hard_refresh_codes(slots)` instead of `async_get_usercodes(slots)` |
+| `check_available_before_exchange` (class var) | `False` | Ask `async_internal_is_reachable()` before every read and write, and send nothing to an unavailable device (Z-Wave queues commands for a dead node) |
+| `read_lag` (class var) | `0.0` | Seconds a read can trail a write |
+| `per_exchange_budget` (class var) | `None` | Seconds one exchange may take, for providers whose reads walk slots one exchange at a time; the read deadline becomes the larger of `OPERATION_TIMEOUT` (600 s) and this times the slots walked |
+| `_min_operation_delay` (dataclass field) | `2.0` | The gap the worker leaves between exchanges with this lock |
 
 ## Implementing the Provider Primitives
+
+The examples import from the provider's package (`custom_components/lock_code_manager/providers/`).
 
 ### `async_get_users()`
 
@@ -186,16 +208,17 @@ Return the lock's users with their credentials.
 ```python
 from collections.abc import Collection
 
-from custom_components.lock_code_manager.domain.credentials import (
+from ..model.credentials import (
     Credential,
     CredentialType,
+    SlotCredential,
     User,
     user_from_slot,
 )
-from custom_components.lock_code_manager.domain.models import SlotCredential
+from ..model.exceptions import LockDisconnected
 
 
-# Slot-only: synthesize one user per occupied slot.
+# Slot-only: synthesize one user per slot read.
 async def async_get_users(self, slots: Collection[int] | None = None) -> list[User]:
     """Read current credential state from the device."""
     try:
@@ -239,11 +262,19 @@ async def async_get_users(self, slots: Collection[int] | None = None) -> list[Us
     return list(users_by_id.values())
 ```
 
+The base projection (`async_get_usercodes`) seeds every slot in scope as `empty()` and overlays what you return, so a slot you leave out of a whole-lock read reads as empty. Only report `empty()` (or leave a slot out of a whole-lock read) when the lock said so.
+
 ### `async_set_credential()`
 
 Write a single credential. The base seam has already resolved `user_id` (for native-user providers, via the find-or-create-by-tag in `async_set_user`).
 
 ```python
+from typing import Literal
+
+from ..model.credentials import Credential, WriteResult
+from ..model.exceptions import DuplicateCodeError, LockDisconnected
+
+
 async def async_set_credential(
     self,
     user_id: int,
@@ -266,18 +297,20 @@ async def async_set_credential(
             lock_entity_id=self.lock.entity_id,
         ) from err
     except DeviceError as err:
-        # Transient: route to retry, not slot suspension.
         raise LockDisconnected(
             f"set credential slot {credential.slot} failed: {err}"
         ) from err
     return WriteResult.CONFIRMED
 ```
 
-Return `WriteResult.NO_CHANGE` if the lock confirmed the value was already set, `WriteResult.CONFIRMED` when the lock acknowledged the write, and `WriteResult.OPTIMISTIC` when the result is ambiguous (the write may have landed but is unconfirmed, e.g. a masked read-back). The outcome drives the coordinator refresh and the verified/unverified slot lifecycle: an optimistic write is pushed as the believed value, marked unverified, and confirmed by a later push event or hard-refresh read.
+Return `WriteResult.NO_CHANGE` if the lock confirmed the value was already set, `WriteResult.CONFIRMED` when the lock acknowledged the write, and `WriteResult.OPTIMISTIC` when the result is ambiguous. The core does not act on the result — the read-back decides — but return it accurately. The core always passes `source="sync"`; Matter uses it to clear and retry a duplicate on a credential LCM already owns.
 
 ### `async_delete_credential()`
 
 ```python
+from ..model.credentials import CredentialRef
+
+
 async def async_delete_credential(self, ref: CredentialRef) -> bool:
     """Delete the credential addressed by ref."""
     try:
@@ -292,14 +325,17 @@ async def async_delete_credential(self, ref: CredentialRef) -> bool:
     return True
 ```
 
-Note: the seam does **not** delete the owning user after `async_delete_credential` returns. The user is a persistent slot anchor (see [[Architecture]] for the lifecycle rationale). User deletion happens via `async_release_managed_slot(slot)`.
+Return `False` only when the lock answered that there was nothing to delete; a delete that found nothing is not evidence the slot is empty. When you can't tell, return `True`. Either way the core reads the slot back.
+
+The seam does **not** delete the owning user after `async_delete_credential` returns. The user is a persistent slot anchor, removed only by `async_release_managed_slot`.
 
 ### `async_set_user()` (Native-User Only)
 
 Find-or-create the lock user for the LCM slot encoded in `user.name`.
 
 ```python
-from custom_components.lock_code_manager.providers._util import parse_tag
+from ..model.credentials import SetUserResult
+from ._util import parse_tag
 
 
 async def async_set_user(self, user: User) -> SetUserResult:
@@ -328,14 +364,16 @@ def _slot_from_seam_user(self, user: User) -> int:
     return user.user_id
 
 
-async def _find_user_index_for_slot(self, slot: int) -> int | None:
+async def _find_user_index_for_slot(
+    self, slot: int, *, adopt_untagged: bool = True
+) -> int | None:
     """Return the lock user_id LCM owns for slot, if any.
 
     1. Canonical pass: a user whose name parses to this LCM slot.
-    2. Legacy adoption: an untagged user owning a PIN credential at
-       the slot (installs from before the tag identity model pinned
-       the credential index to the LCM slot). Skip users already
-       tagged for any slot so we don't re-bind cross-slot.
+    2. Legacy adoption (set path only): an untagged user owning a PIN
+       credential at the slot, from installs before the tag identity
+       model. Skip users already tagged for any slot so we don't re-bind
+       cross-slot. The release path passes adopt_untagged=False.
     """
     users = await self.async_get_users()
     try:
@@ -345,6 +383,8 @@ async def _find_user_index_for_slot(self, slot: int) -> int | None:
             if u.name and parse_tag(u.name)[0] == slot
         )
     except StopIteration:
+        if not adopt_untagged:
+            return None
         return next(
             (
                 u.user_id
@@ -356,8 +396,6 @@ async def _find_user_index_for_slot(self, slot: int) -> int | None:
             None,
         )
 ```
-
-The legacy adoption pass is what lets installs from before the tag identity model upgrade without orphaning existing PINs.
 
 ### `async_delete_user()` (Native-User Only)
 
@@ -373,6 +411,9 @@ async def async_delete_user(self, user_id: int) -> None:
 ### `async_get_capabilities()` (Native-User Only)
 
 ```python
+from ..model.credentials import CredentialTypeCapability, LockCapabilities
+
+
 async def async_get_capabilities(self) -> LockCapabilities:
     """Report lock capabilities used by the seam to gate the user path."""
     caps = await self._driver.get_capabilities()
@@ -391,17 +432,20 @@ async def async_get_capabilities(self) -> LockCapabilities:
     )
 ```
 
-The seam reads `supports_user_management` and `max_user_name_length` to decide whether the user-lifecycle path applies, and to size the tagged user name.
+The seam reads `supports_user_management` and `max_user_name_length` to decide whether the user-lifecycle path applies, and to size the tagged user name. Setup for a native-user provider fails validation (with a `lock_setup_failed` repair) when the lock does not advertise `CredentialType.PIN`. The PIN slot count also bounds `credential_index_follows_slot` locks.
 
 ### `async_is_integration_connected()`
 
 ```python
+from homeassistant.config_entries import ConfigEntryState
+
+
 async def async_is_integration_connected(self) -> bool:
     """Return whether the integration is connected."""
     return self.lock_config_entry.state == ConfigEntryState.LOADED
 ```
 
-The base default already does exactly this; override only for integration-specific connection signals. The device layer has its own hook, `async_is_device_available()` (default `True`) — the lock is reachable only when both are up.
+The base default already does exactly this (and raises `LockCodeManagerError` when the lock has no config entry, so such providers must override it). Override only for integration-specific connection signals. The device layer has its own hook, `async_is_device_available()` (default `True`) — the lock is reachable only when both are up.
 
 ## Implementing Push Updates
 
@@ -418,6 +462,9 @@ def supports_push(self) -> bool:
 Override `setup_push_subscription()` (the base's `@final` `subscribe_push_updates()` wraps it with error handling and retry-on-reconnect). Register each unsub callable via `_register_push_unsub()` so the base can release everything on teardown.
 
 ```python
+from homeassistant.core import callback
+
+
 @callback
 def setup_push_subscription(self) -> None:
     """Subscribe to real-time updates. Must be idempotent."""
@@ -446,25 +493,40 @@ def teardown_push_subscription(self) -> None:
     self._clear_push_unsubs()
 ```
 
+### Exchanges a push handler starts
+
+If an event handler must ask the lock something before it can push (Matter reads the user list to resolve a `LockUserChange`), run that exchange through the worker so it takes its turn and stops when the worker stops:
+
+```python
+raw_users = await self.coordinator.async_in_turn(self._raw_lock_users)
+```
+
+`async_in_turn(call)` runs `call` in the lock's turn and returns its result. Your own provider error comes back as raised; a worker that has stopped or is backing off answers `LockDisconnected` without asking the lock.
+
 ### Push under the tag identity model
 
 For native-user providers using `lcm:<slot>:` tags, the push handler must resolve the LCM slot via the owning user's tag, not via lock-side indices that may differ from LCM slots. See the Matter provider's `_dispatch_lock_user_change` for the canonical pattern: extract `userIndex` from the event, fetch the raw user list, parse its name's tag, and push to the resolved LCM slot.
 
 ## Exception Routing
 
-Providers must raise `LockCodeManagerProviderError` subclasses for lock-side failures. The seam routes each subclass differently:
+Providers must raise `LockCodeManagerProviderError` subclasses (from `model/exceptions.py`) for lock-side failures. On a write, `ha/adapter.py` `lock_error()` maps each to what the worker does:
 
-| Exception | When to raise | Seam behavior |
+| Exception | When to raise | Core behavior |
 | --- | --- | --- |
-| `LockDisconnected` | Transient communication failure (lock asleep, integration not loaded, network glitch) | Retry with backoff (feeds the lock's unreachable breaker) |
-| `LockOperationFailed` | Lock reachable but the operation didn't take (rejected input, response timeout) | Retry next tick; repeated failures suspend the slot with a repair issue |
-| `LockOperationUnsupported` | The lock can never accept the request as configured (e.g. slot out of range) | Suspend the slot immediately, repair issue (subclass of LockOperationFailed) |
-| `CodeRejectedError` | Lock will not accept this PIN (any reason) | Disable slot, repair issue |
-| `DuplicateCodeError` | PIN duplicates another slot's value | Disable slot, repair issue (subclass of CodeRejectedError) |
-| `ProviderNotImplementedError` | A primitive is missing on a subclass (raised by `BaseLock` defaults) | Programmer error; do not raise from real provider code |
+| `LockDisconnected` | Lock or integration unreachable (asleep, not loaded, network glitch) | No answer: counts toward the lock's backoff; the slot is read back and charged a try only once the lock answers |
+| `LockOperationFailed` | Lock reachable but the operation didn't take | Same as `LockDisconnected` |
+| `LockOperationBlocked` | Failed for a cause the user should be told (subclass of `LockOperationFailed`) | Same, and the message becomes the repair's reason if the slot is held |
+| `LockOperationUnsupported` | The lock can never accept the request as configured (subclass of `LockOperationFailed`) | Slot held at once, `slot_suspended` repair |
+| `CodeRejectedError` | Lock will not accept this PIN (any reason) | On a set: slot held, user turned off, `slot_disabled` repair. On a clear: slot held, `slot_clear_failed` repair |
+| `DuplicateCodeError` | PIN duplicates another slot's value (subclass of `CodeRejectedError`) | Same as `CodeRejectedError` |
+| `ProviderNotImplementedError` | A primitive is missing (raised by `BaseLock` defaults) | Programmer error; do not raise from real provider code |
+
+A read that raises any of the mapped errors is no answer. Anything else a provider raises — bare `Exception`, `HomeAssistantError`, a `KeyError` — is treated as a provider bug: logged with a traceback and charged to the slot as a failed try every time. An `OSError` escaping a provider counts as no answer.
+
+`async_call_service()` does this mapping for Home Assistant action calls: `OSError` becomes `LockDisconnected`; `HomeAssistantError` becomes `LockOperationFailed`, or `CodeRejectedError` when you pass `code_slot` on a write and the integration raised its own `ServiceValidationError`.
 
 ```python
-from ..domain.exceptions import (
+from ..model.exceptions import (
     CodeRejectedError,
     DuplicateCodeError,
     LockDisconnected,
@@ -491,57 +553,81 @@ async def async_set_credential(self, user_id, credential, pin, *, name, source):
     return WriteResult.CONFIRMED
 ```
 
-Do **not** raise bare `Exception` or `HomeAssistantError` from providers — those bypass the routing.
+When a slot is held, the repair also includes `describe_link_health()` if your provider can measure its transport (for example, how many replies it has lost). Report counters, not conclusions; return `None` if you can't measure.
 
-## Rate Limiting
+## Pacing and Timeouts
 
-The base class provides automatic rate limiting through `_execute_rate_limited()`. The `@final` `async_internal_*` methods apply it:
+The worker runs one exchange at a time per lock, waits `_min_operation_delay` (2 seconds by default) between exchanges, and bounds each read by `_operation_budget(n)` for a walk of `n` slots. Providers do not add their own rate limiting or serialization for single calls.
 
-- `async_internal_get_usercodes()` — rate-limited get
-- `async_internal_set_usercode()` — rate-limited set + duplicate checks + refresh
-- `async_internal_clear_usercode()` — rate-limited clear + refresh
-- `async_internal_hard_refresh_codes()` — rate-limited hard refresh
-
-Default delay between operations is 2 seconds (`MIN_OPERATION_DELAY`).
-
-For read-modify-write sequences (e.g., Akuvox's list-then-modify pattern), there is an outer sequence lock (`async with self._serialize_sequence():`) that makes the whole sequence atomic without deadlocking on the inner per-call lock.
+For a provider's own read-modify-write sequences that span several of its calls (Akuvox's and Schlage's list-then-modify), `async with self._serialize_sequence():` makes the sequence atomic against the provider's other entry points, such as a setup-time tagging pass.
 
 ## Connection State Management
 
-The base class handles connection state transitions:
+The base class handles connection state transitions, driven by `async_internal_is_reachable()` (called every `connection_check_interval`, and before exchanges when `check_available_before_exchange` is set):
 
-1. **Reconnection detection**: when end-to-end reachability (`async_is_integration_connected()` and `async_is_device_available()` combined) transitions from `False` to `True`:
-   - Coordinator refresh is triggered
-   - Push subscriptions are re-established (if `supports_push=True`)
-2. **Disconnection handling**: when it transitions from `True` to `False`:
-   - Push subscriptions are cleaned up
-3. **Config entry state changes**: for integrations that expose config entry state (Z-Wave JS, Matter):
-   - The base class listens for state changes
-   - Automatically re-runs setup when the integration reloads
+1. **Reconnection** (reachable goes `False` → `True`, push providers): a read of the tracked slots is requested and push subscriptions are re-established. A worker that is backing off probes at once instead of waiting.
+2. **Disconnection** (`True` → `False`, push providers): push subscriptions are cleaned up.
+3. **Config entry state changes**: for integrations with a config entry, the base listens for state changes and re-runs `async_setup` (with capability validation) when the integration reloads.
+4. **Deferred setup**: if the integration was not connected when LCM set the provider up, setup is skipped and retried on the first reachable observation. Nothing is written to a lock whose setup has not succeeded.
 
-For these "rich-state" integrations, set `connection_check_interval = None` since the connection event drives the transitions.
+For integrations whose config-entry state drives these transitions, set `connection_check_interval = None`.
+
+`async_setup()` must be idempotent: it runs on initial load and again on every integration reload.
 
 ## Slot Teardown Hook
 
-When a user is removed from LCM config (or a lock is removed from a user), the teardown path calls `async_release_managed_slot(slot)` with the user's slot number on each lock that carried it. The default implementation clears the slot's credential — leaving it programmed would mean a deleted user's PIN still opens the door, and the slot number could never be reissued. Native-user providers override to delete the persistent user anchor for the slot instead (the lock's cascade removes its credentials, so they must not also clear).
+When a user is removed from LCM config, or a lock is removed from an entry, the core **releases** each of the user's slots on each lock: the worker's clear calls `async_release_managed_slot(slot, written=...)` instead of `async_clear_usercode(slot)`.
 
 ```python
-async def async_release_managed_slot(self, slot: int) -> None:
-    """Remove the lock user that anchors this LCM slot."""
-    user_id = await self._find_user_index_for_slot(slot)
-    if user_id is not None:
-        await self.async_delete_user(user_id)
+async def async_release_managed_slot(
+    self, slot: int, *, written: bool = False
+) -> None:
 ```
 
-Let `LockDisconnected` / `LockOperationFailed` bubble — the caller treats teardown as best-effort, logging a warning without blocking the removal.
+- `written` is `True` when the core store shows LCM wrote a PIN to this slot on this lock. Use it to decide how loudly to say you found nothing of LCM's to remove: a warning when `written`, debug otherwise.
+- The base implementation clears the slot (`async_clear_usercode`), which is right for slot-only providers: leaving the code would let a deleted user keep opening the door, and the slot number could never be reissued.
+- Native-user providers override it to remove **only what LCM wrote**: find the user by its LCM tag only (never by legacy adoption), remove LCM's PIN, delete the user only if that PIN is all it holds, and otherwise strip LCM's tag so a later use of the slot number won't find it. Never touch an untagged user. On a lock with no user records, call `super()`.
+- **Let errors propagate.** The release is a retried worker clear: a `LockDisconnected` or `LockOperationFailed` you swallow reads as a release that worked, and the code stays on the lock. Raised, it is retried, held after 2 tries with a `slot_clear_failed` repair, and resumed after a restart.
+
+```python
+@override
+async def async_release_managed_slot(
+    self, slot: int, *, written: bool = False
+) -> None:
+    """Remove LCM's PIN for slot; delete its user only if that is all it holds."""
+    if not await self._supports_user_records():
+        await super().async_release_managed_slot(slot, written=written)
+        return
+    user_id = await self._find_user_index_for_slot(slot, adopt_untagged=False)
+    if user_id is None:
+        if written:
+            _LOGGER.warning(
+                "Lock %s: released slot %s, but no user carries LCM's tag for it",
+                self.lock.entity_id,
+                slot,
+            )
+        return
+    held = await self._driver.list_credentials(user_id=user_id)
+    lcm_pin = any(c.type == "pin" and c.slot == slot for c in held)
+    if len(held) == int(lcm_pin):
+        await self.async_delete_user(user_id)  # the cascade takes the PIN
+        return
+    if lcm_pin:
+        await self._delete_credential(
+            CredentialRef(user_id=user_id, type=CredentialType.PIN, slot=slot)
+        )
+    await self._driver.rename_user(user_id, name="")  # drop LCM's tag
+```
+
+See `ZWaveJSLock.async_release_managed_slot` in `providers/zwave_js.py` for the real implementation.
 
 ## Best Practices
 
-1. **Prefer push** when the integration supports events — more responsive, less device traffic, less mesh load.
-2. **Enable drift detection** when codes can change outside Home Assistant; pair it with push.
-3. **Cache appropriately** — `async_get_users()` may return cached data; `async_hard_refresh_codes()` must bypass cache.
-4. **Use the typed exceptions** — `LockDisconnected` for transient, `CodeRejectedError` for permanent rejections, `LockOperationFailed` for everything in between.
-5. **Make subscriptions idempotent** — both subscribe and unsubscribe may be called multiple times.
-6. **Signal uncertainty, don't hide it** — an ambiguous set returns `WriteResult.OPTIMISTIC` so the seam pushes the believed value unverified and confirms it via push or hard refresh; an uncertain delete returns `True` so the coordinator re-reads.
-7. **Use the orchestration helpers** — call the `@final` seam methods (`async_internal_set_usercode` / `async_internal_clear_usercode`), not the primitives directly. The seam owns rate limiting, connection checks, and coordinator routing.
+1. **Never answer a read from a cache.** Set `fresh_read_is_hard_refresh` if your plain read is cached.
+2. **Prefer push** when the integration supports events, and add a drift read (`hard_refresh_interval`) if codes can change without an event.
+3. **When in doubt, `unreadable()`.** Only the lock saying "free" earns `empty()`.
+4. **Use the typed exceptions** — `CodeRejectedError` for a PIN the lock refuses, `LockOperationUnsupported` for a request it can never accept, `LockDisconnected` / `LockOperationFailed` for everything that may pass.
+5. **Let errors propagate** from releases and writes; the core decides what they cost.
+6. **Make subscriptions and `async_setup` idempotent** — both may be called many times.
+7. **Run your own follow-up exchanges in turn** with `self.coordinator.async_in_turn(...)`.
 8. **Resolve LCM slots, not lock indices, in push handlers** — for native-user providers under the tag identity model, the lock's user_id / credential_index may differ from the LCM slot. Always resolve via the owning user's `lcm:<slot>:` tag.

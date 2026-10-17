@@ -30,7 +30,7 @@ Displays a single Lock Code Manager user with inline editing of name/PIN/enabled
 - Status badges at the card header: active, inactive, disabled, pending sync, suspended.
 - *Conditions* section showing the configured condition entity (calendar, schedule, binary_sensor, etc.) with a *Wire condition entity* dialog for adding one inline.
 - Optional **condition helper** entities (toggles, schedules, etc.) surfaced under the condition entity for quick access from the dashboard.
-- *Lock status* section showing per-lock sync state and (optionally) the actual code currently on each lock.
+- *Lock status* section showing per-lock sync state: *Synced*, *Out of sync*, *Syncing*, or *Suspended*.
 - Lock-count badge showing how many locks the user is configured on.
 - **Remove user**, with a confirmation naming them. The confirmation exposes whether to clear their code from the locks, because the two answers are different intents: revoke the credential, or hand it over and stop managing it. It defaults to clearing.
 
@@ -111,8 +111,18 @@ Displays all code slots for a specific lock — both LCM-managed and unmanaged �
 ### Features
 
 - Shows every slot on the lock with its current code (subject to [Code display modes](#code-display-modes)).
-- Status chips per slot: *Active*, *Inactive*, *Disabled*, *Empty*, *Pending sync*.
-- Sync-status indicators with distinct visual treatment for in-sync, out-of-sync, syncing, confirming, unconfirmed, and suspended states.
+- Status chips per slot: *Active*, *Inactive*, *Disabled*, *Empty*, plus a *Pending sync* marker on a managed slot that the lock doesn't yet hold as configured.
+- Shows only what the lock actually said. A configured PIN is never presented as if the lock had reported it. When the lock can't tell you a slot's code, the code cell says so (hover it for details):
+
+  | Shown | Meaning |
+  |---|---|
+  | *Checking…* | LCM is waiting for the lock to confirm this slot. |
+  | *Disabled on lock* | The lock holds the code but has it turned off. |
+  | *Not reported* | The lock [can't report its codes](Adding-and-Removing-Locks#locks-that-cant-report-their-codes). |
+  | Hollow dots `◦◦◦◦` | A code is there but its value is unknown: the lock hides its codes, or it didn't answer. |
+  | The configured PIN, in italics | A managed slot that is in sync on a lock that hides its codes: LCM's PIN, shown as configured rather than read. |
+
+- A banner when the lock's sync is suspended.
 - LCM-managed slots are clickable: clicking navigates to the slot's config entry view.
 - Unmanaged slots are inline-editable: click the code value to set or clear it. This writes straight to the lock over the websocket API, not through an action — an unmanaged slot is not part of any entry's configuration, so there is no user to address.
 - Reveal/hide button for masked codes when `code_display: masked_with_reveal`.

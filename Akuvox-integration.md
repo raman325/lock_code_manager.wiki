@@ -8,6 +8,8 @@ Akuvox devices manage users with PINs. Lock Code Manager tags each device-side u
 
 > **Format change in 4.0.0**: Earlier versions used the `[LCM:<slot>] <name>` tag format. LCM still recognizes the old format on read, and rewrites each user to the new canonical `lcm:<slot>:<name>` form on the next write that touches it (set PIN, name change, etc.). Users LCM doesn't touch after upgrading stay in the old format and continue to work; the format converges as normal LCM activity rotates each user.
 
+Local users on the device without an `lcm:` tag are left alone: LCM never reads them as its own, never renames them and never deletes them. To bring such a person under LCM, add them as a user in LCM (LCM creates its own tagged user), then delete their old user on the device.
+
 Unlike most other providers, Akuvox PINs are **readable** — LCM can read back the actual PIN value from the device, not just whether a slot is occupied.
 
 ## Requirements
@@ -19,7 +21,7 @@ Unlike most other providers, Akuvox PINs are **readable** — LCM can read back 
 
 | Operation | Supported | Notes |
 |-----------|-----------|-------|
-| Set PIN | ✅ | Via `local_akuvox.modify_user` service |
+| Set PIN | ✅ | Via `local_akuvox.modify_user` (existing tagged user) or `local_akuvox.add_user` (new user) |
 | Clear PIN | ✅ | Via `local_akuvox.delete_user` service |
 | Read PIN | ✅ | PINs are readable from the device |
 | Push updates | ❌ | Polling every 2 minutes |
@@ -28,7 +30,7 @@ Unlike most other providers, Akuvox PINs are **readable** — LCM can read back 
 ## Limitations
 
 - **No push updates**: Changes made at the device are not detected until the next poll (every 2 minutes).
-- **Local users only**: LCM only manages local users (source_type=1), not cloud-provisioned users.
+- **Local users only**: LCM only manages local users, not cloud-provisioned users. Depending on firmware, a local user is marked by `source_type` 1 (e.g. A08S, E18C) or, when `source_type` is absent, by `user_type` -1 (e.g. X916).
 - **Polling-based**: All state is refreshed via polling the device API.
 
 ## Troubleshooting

@@ -53,7 +53,7 @@ Lock Code Manager resolves which zwave-js-ui gateway serves a lock automatically
 Lock Code Manager subscribes to the lock's node topic and applies updates as they arrive:
 
 - User Code value publications (PIN set/cleared, in either the Named or ValueID topic shape) confirm the slot's state without waiting for the next poll.
-- Keypad lock/unlock events are delivered via Notification CC publications and fire the same `pin_used` code slot events used by the [[Blueprints|Blueprints]] usage-limiting automations.
+- Keypad lock/unlock events are delivered via Notification CC publications and fire the same `credential_used` events used by the [[Blueprints|Blueprints]] usage-limiting automations.
 
 A hard refresh runs hourly to re-read every slot and catch anything a dropped MQTT message missed. Locks running in polling-only mode (Manual gateway type) are instead polled on a regular cadence.
 
@@ -80,7 +80,9 @@ Confirm the lock's device identifier in Home Assistant's device registry ends wi
 
 ### "Cannot resolve gateway" / lock stuck disconnected
 
-Confirm **Retain** is enabled in zwave-js-ui's MQTT settings. Lock Code Manager discovers the gateway by reading its retained client-status topic (`_CLIENTS/ZWAVE_GATEWAY-*/status`); with Retain off, there's nothing to read on subscribe.
+Lock Code Manager first looks for the gateway's status topic in the `availability` list of the lock's MQTT discovery data. If the lock was discovered by zwave-js-ui, this normally just works; restarting zwave-js-ui republishes the discovery data.
+
+If the discovery data lacks that entry, Lock Code Manager falls back to reading the gateway's retained client-status topic (`<prefix>/_CLIENTS/ZWAVE_GATEWAY-*/status`). For that fallback, confirm **Retain** is enabled in zwave-js-ui's MQTT settings; with Retain off, there's nothing to read on subscribe.
 
 ### Setup rejected with "unsupported MQTT lock"
 

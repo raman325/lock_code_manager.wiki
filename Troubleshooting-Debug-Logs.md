@@ -16,7 +16,7 @@ logger:
 
 > **Note:** If your lock uses a different integration, replace `zwave_js` with your lock integration's domain (e.g., `homeassistant.components.mqtt` for MQTT).
 
-This enables debug logging for both LCM (config flow, providers, entity platforms, etc.) and the lock integration so you can see the full picture of what's happening on both sides.
+This enables debug logging for both LCM (config flow, providers, entity platforms, etc.) and the lock integration so you can see the full picture of what's happening on both sides. At debug level LCM logs every exchange with a lock — each read, set and clear, and how long it took — under `custom_components.lock_code_manager.ha.adapter`.
 
 ## Capturing Logs for a Bug Report
 
@@ -52,6 +52,6 @@ Debug logging is verbose and can impact performance and fill up your log file. O
 - All `lock_code_manager` and lock integration log lines from **before** the issue occurs through the issue itself. Context leading up to the problem is often more useful than the error alone.
 - If the logs are long, upload them as a file rather than pasting inline.
 - **Do not redact entity IDs or state values** unless they contain sensitive information (like PINs). Entity names and states are critical for diagnosis.
-- **PINs are automatically obfuscated** in debug logs as `pin#xxxxxxxx` (an 8-character hex hash). The same PIN on the same lock always produces the same hash, so you can track a specific PIN across log entries without the actual code being exposed. Different locks and different HA instances produce different hashes for the same PIN. You do not need to redact these hashes when sharing logs.
+- **PINs are automatically obfuscated** in debug logs as `pin#xxxxxxxx` (an 8-character hex hash). The hash is salted with your HA instance and the slot number, so the same PIN in the same slot produces the same hash on every lock, and you can track it across log entries without the actual code being exposed. The same PIN in a different slot, or on a different HA instance, produces a different hash. You do not need to redact these hashes when sharing logs. To turn the hashes in a log back into PINs on your own system, use the [`deobfuscate_log`](Services-and-Actions#deobfuscate_log) action — and don't share its output.
 
 [[← Back to Troubleshooting|Troubleshooting]]

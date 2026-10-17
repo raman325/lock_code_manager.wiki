@@ -34,11 +34,13 @@ Each user has these fields:
 | `enabled` | boolean | Whether the PIN is programmed onto the locks. Defaults to `true`. |
 | `condition` | entity ID | An entity whose state decides when the PIN works. Optional. See [[Using Condition Entities|Using-Condition-Entities]]. |
 
-Names must be unique within an entry and cannot contain `|`.
+Names must be unique within an entry, compared ignoring case and surrounding spaces.
 
 The same fields are what the [`add_user`](Services-and-Actions#add_user) action takes, for adding people in bulk or from an automation.
 
 You do not choose slot numbers. Lock Code Manager reads each lock, picks positions that are free, and keeps each person on the same position for as long as they exist. Adding or removing somebody never moves anybody else.
+
+Some locks can't report which codes they hold. When you add users, or add a lock, and a lock in the entry is one of these, the dialog names the lock and the slots Lock Code Manager will use on it. Any code set at that lock's keypad in those slots will be replaced. This is a notice, not a question.
 
 ## Locks
 
