@@ -84,6 +84,25 @@ Guest:
 - Integrate with alarm systems (only allow access when disarmed)
 - Weather-based access (e.g., allow contractor access only on non-rainy days)
 
+You don't need YAML for this. Create the sensor in the UI under **Settings → Devices & services → Helpers → Create helper → Template → Template a binary sensor** and paste the template as its state.
+
+## Presence, Groups, and Other Entity Types
+
+Any entity whose state isn't `on`/`off` can still drive a condition through a template binary sensor. A template is also how you invert a condition, which LCM has no option for.
+
+For example, with a group of people (`group.everyone`), whose state is `home` or `not_home`:
+
+| Condition | Template |
+|-----------|----------|
+| Someone is home | `{{ is_state('group.everyone', 'home') }}` |
+| Nobody is home | `{{ is_state('group.everyone', 'not_home') }}` |
+
+Give one user the "someone home" sensor and another the "nobody home" sensor to switch codes on and off with presence. If the group becomes `unknown` or `unavailable`, both sensors turn off, so the codes are blocked rather than left active.
+
+You don't need a group: `zone.home` reports how many people are in the zone, so `{{ states('zone.home') | int(0) > 0 }}` means "someone is home". A single person works the same way with `is_state('person.alex', 'home')`.
+
+The same pattern covers other entity types. For example, use `is_state('alarm_control_panel.home', 'disarmed')` to allow a code only while the alarm is disarmed.
+
 ## Useful Integrations for Creating Condition Entities
 
 These integrations are particularly useful for creating condition entities:
@@ -92,7 +111,7 @@ These integrations are particularly useful for creating condition entities:
 | ----------- | ----------- |
 | **[Template](https://www.home-assistant.io/integrations/template/)** | Create binary sensors or switches with custom logic using Jinja2 templates. Great for combining multiple conditions. |
 | **[MQTT](https://www.home-assistant.io/integrations/mqtt/)** | Create entities controlled by external systems. Useful when access logic is managed outside Home Assistant. |
-| **[Group](https://www.home-assistant.io/integrations/group/)** | Combine multiple binary sensors into one. Access granted when all/any conditions are met. |
+| **[Group](https://www.home-assistant.io/integrations/group/)** | Combine multiple binary sensors or switches into one (on when any or all members are on). Groups created in the UI keep their members' domain, so a binary sensor group or switch group can be used directly. Old-style `group.*` entities, such as groups of people, can't be; wrap them in a template (see [Presence, Groups, and Other Entity Types](#presence-groups-and-other-entity-types)). |
 | **[Workday](https://www.home-assistant.io/integrations/workday/)** | Binary sensor that's `on` on workdays (configurable for your country/region). |
 | **[Time of Day](https://www.home-assistant.io/integrations/tod/)** | Binary sensor based on time ranges, including sunrise/sunset offsets. |
 
@@ -157,4 +176,4 @@ condition_helpers:
 ## Limitations
 
 - **One condition entity per user:** Each user can only have one condition entity. For complex logic, use a template binary sensor to combine multiple conditions.
-- **State must be `on`:** Access is granted when the entity state is `on` (or has an active event for calendars). All other states block access.
+- **State must be `on`:** Access is granted when the entity state is `on` (or has an active event for calendars). All other states block access. To use an entity with other states, wrap it in a template binary sensor (see [Presence, Groups, and Other Entity Types](#presence-groups-and-other-entity-types)).
