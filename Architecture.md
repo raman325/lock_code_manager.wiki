@@ -249,49 +249,14 @@ A masked slot is in sync when the stored fingerprint of what LCM last wrote matc
 
 ## Base Provider (`BaseLock`)
 
-The worker reaches a provider only through `ProviderPort`, which calls these `BaseLock` methods:
+The worker reaches a provider only through `ProviderPort`, which calls a few `BaseLock` entry points: the reads (`async_get_usercodes(slots)`, a projection over `async_get_users`, or `async_hard_refresh_codes(slots)`), a set (`async_set_usercode`), a clear (`async_clear_usercode`), a release (`async_release_managed_slot`), and `async_internal_is_reachable()`, which combines `async_is_integration_connected()` and `async_is_device_available()`.
 
-- `async_get_usercodes(slots)` / `async_hard_refresh_codes(slots)` — reads (see above). `async_get_usercodes` is default-implemented as a projection over `async_get_users(slots)`.
-- `async_set_usercode(code_slot, usercode, name=None, source="direct")` — "put this PIN in this slot". The core always passes `source="sync"`. Slot-only providers go straight to `async_set_credential`; native-user providers go through `_set_credential`.
-- `async_clear_usercode(code_slot)` — "clear this slot". Native-user providers resolve the owning user by tag (falling back to the slot only on a lock without user records) and call `_delete_credential`.
-- `async_release_managed_slot(slot, *, written=False)` — a release (see above).
-- `async_internal_is_reachable()` — `async_is_integration_connected()` and `async_is_device_available()` combined. Drives the provider's own reconnect handling, retries a deferred setup, and, for providers that set `check_available_before_exchange`, refuses an exchange with an unavailable device unsent.
+`BaseLock` is split in two layers:
 
-Do not override `async_set_usercode` / `async_clear_usercode`; implement the primitives below.
+- **Orchestration** — the entry points and the `@final` helpers `_set_credential` and `_delete_credential`. They turn "put this PIN in this slot" into the lock's own model: tag the user, find or create it, write the credential under it, roll back a new user if that write fails, and refuse a credential type the lock does not advertise. The helpers are `@final` so a provider cannot override them: every native-user provider gets the same tagging, rollback and type checks. Providers do not override `async_set_usercode` / `async_clear_usercode` either.
+- **Primitives** — what each provider implements (`async_get_users`, `async_set_credential`, `async_delete_credential`, `async_hard_refresh_codes`, and for native-user locks `async_set_user`, `async_delete_user`, `async_get_capabilities` and a release override). Each talks to one integration and raises typed exceptions; what a failure costs is decided by the worker.
 
-### Orchestration helpers (`@final`)
-
-- **`_set_credential(user, credential, pin, *, name, source)`** — for native-user providers, builds the tagged user name, calls `async_set_user(user_for_write)`, then `async_set_credential(user_id, credential, pin, ...)`; returns the provider's `WriteResult`. Rolls back a newly-created user if the credential write fails, and refuses the write entirely when no stable slot tag fits the lock's name length. Locks without user records (`supports_user_management` false or `max_user_name_length` 0) skip the user write.
-- **`_delete_credential(ref)`** — checks the lock advertises `ref.type`, then calls `async_delete_credential(ref)`. Does NOT delete the owning user.
-- **`_build_tagged_user_name(slot, display)`** — produces `lcm:<slot>:<display>`, truncates to fit `max_user_name_length`, falls back to slot-only digits or returns `None` for length-constrained locks.
-
-### Provider primitives (overridden per integration)
-
-Slot-only providers implement:
-
-- `async_set_credential(user_id, credential, pin, *, name, source) -> WriteResult`
-- `async_delete_credential(ref) -> bool`
-- `async_get_users(slots=None) -> list[User]` (typically via `user_from_slot`)
-- `async_hard_refresh_codes(slots=None) -> dict[int, SlotCredential]`
-- `async_is_integration_connected()` when the lock has no config entry or the integration has a better signal, and the property/interval surface
-
-Native-user providers additionally implement:
-
-- `async_set_user(user) -> SetUserResult` (with find-or-create-by-tag)
-- `async_delete_user(user_id) -> None`
-- `async_get_capabilities() -> LockCapabilities`
-- `async_release_managed_slot(slot, *, written=False)` override (remove only LCM's PIN; see Releasing a Slot)
-
-Helper methods available to all providers:
-
-- `is_slot_managed(code_slot)` — check if any LCM config entry manages this slot
-- `managed_slots` — the slot numbers any entry's users hold on this lock, disabled included
-- `_require_readable_pin(credential)` — defensive guard that returns the readable PIN
-- `async_call_service(...)` — calls a Home Assistant action; `OSError` becomes `LockDisconnected`, `HomeAssistantError` becomes `LockOperationFailed` (or `CodeRejectedError` when a write passes `code_slot` and the integration raised `ServiceValidationError`)
-- `async_fire_code_slot_event(code_slot=None, to_locked=None)` — record that a code was used
-- `_serialize_sequence()` — an async lock for a provider's own multi-call read-modify-write sequences (Akuvox, Schlage)
-
-See [[Provider-State-Management]] for the full provider contract.
+The method-by-method contract, what the orchestration does around each primitive, and the helpers the base offers are on [[Provider State Management|Provider-State-Management#what-the-base-does-around-your-primitives]].
 
 ## WebSocket Subscriptions
 

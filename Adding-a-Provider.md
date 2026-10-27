@@ -158,7 +158,7 @@ Choose each slot's state carefully; the wrong one is a defect:
 
 When in doubt, `unreadable()`.
 
-If the lock answers a read without saying anything about a slot, set `self.last_silent_slots` to those slots during the read; if it answered that it **cannot tell** what a slot holds (a write-only lock), put them in `self.last_cannot_tell_slots` too. See [[Provider-State-Management]] for what the core does with them.
+If the lock answers a read without saying anything about a slot, set `self.last_silent_slots` to those slots during the read; if it answered that it **cannot tell** what a slot holds (a write-only lock), put them in `self.last_cannot_tell_slots` too. See [[Provider State Management|Provider-State-Management#saying-the-lock-said-nothing]] for what the core does with them.
 
 ## Step 5: Implement Write
 
@@ -199,9 +199,9 @@ async def async_set_credential(
     return WriteResult.CONFIRMED
 ```
 
-Return `WriteResult.CONFIRMED` when the lock acknowledged the write, `WriteResult.NO_CHANGE` if the value was already set, and `WriteResult.OPTIMISTIC` when the result is ambiguous. The core reads every write back and decides from that read, so it does not act on the result; return it accurately anyway.
+Return `WriteResult.CONFIRMED` once the lock acknowledges the write. Map the integration's errors to the typed exceptions: `CodeRejectedError` / `DuplicateCodeError` for a PIN the lock refuses, `LockDisconnected` / `LockOperationFailed` for failures that may pass. Don't raise bare exceptions; the core treats anything untyped as a provider bug.
 
-Map the integration's errors to the typed exceptions: `CodeRejectedError` / `DuplicateCodeError` for a PIN the lock refuses (the user is turned off and a repair raised), `LockDisconnected` / `LockOperationFailed` for failures that may pass (retried). Don't raise bare exceptions; the core treats anything untyped as a provider bug. The full table is in [[Provider-State-Management]].
+The full contract (each argument, the other `WriteResult` values) is in [[Provider State Management|Provider-State-Management#async_set_credential]], and what each exception costs is in [[Provider State Management|Provider-State-Management#exception-routing]].
 
 ### `async_delete_credential`
 
@@ -221,9 +221,7 @@ async def async_delete_credential(self, ref: CredentialRef) -> bool:
     return True
 ```
 
-Return `False` only when the lock answered that there was nothing to clear; when you can't tell, return `True`.
-
-The seam does **not** delete the owning user after `async_delete_credential` for native-user providers — the user is a persistent slot anchor; see [[Architecture]] for the lifecycle rationale.
+Return `False` only when the lock answered that there was nothing to clear; when you can't tell, return `True`. Full contract: [[Provider State Management|Provider-State-Management#async_delete_credential]].
 
 ## Step 6: Implement Hard Refresh
 
@@ -278,7 +276,7 @@ def teardown_push_subscription(self) -> None:
     self._clear_push_unsubs()
 ```
 
-For locks that report which code was used to unlock, also record the use. `async_fire_code_slot_event(code_slot=None, to_locked=None)` takes only the slot and the direction the lock moved (`None` when you can't tell); it fires the `credential_used` event for the user who owns that slot, and nothing for a slot no entry manages.
+For locks that report which code was used, also record the use with `async_fire_code_slot_event`. Pass the slot, the direction the lock moved (`None` when you can't tell), and the kind of credential the lock said was presented; `credential_type` is required. See [[Provider State Management|Provider-State-Management#recording-a-code-use]].
 
 ```python
 @callback
@@ -287,6 +285,7 @@ def _handle_lock_event(self, event_data) -> None:
     self.async_fire_code_slot_event(
         code_slot=event_data["slot"],
         to_locked=event_data.get("locked"),
+        credential_type=CredentialType.PIN,
     )
 ```
 
@@ -323,7 +322,7 @@ If the lock allocates its own credential index (Matter picks the next free index
 
 ### `async_get_capabilities`
 
-The seam reads this to decide whether to invoke the user lifecycle and to size the tagged user name.
+The seam reads this to decide whether to run the user lifecycle and to size the tagged user name.
 
 ```python
 from ..model.credentials import (
@@ -350,9 +349,11 @@ async def async_get_capabilities(self) -> LockCapabilities:
     )
 ```
 
+Full contract: [[Provider State Management|Provider-State-Management#async_get_capabilities-native-user-only]].
+
 ### `async_set_user` (find-or-create-by-tag)
 
-The base seam passes a tagged `user.name` (`lcm:<slot>:<display>`). Discover or allocate the underlying lock user_id:
+The base passes `user.name` already tagged (`lcm:<slot>:<display>`). Find the lock user LCM owns for that slot, update it or create one, and return its `user_id` and whether you created it:
 
 ```python
 from ..model.credentials import SetUserResult
@@ -361,7 +362,9 @@ from ._util import parse_tag
 
 async def async_set_user(self, user: User) -> SetUserResult:
     """Find-or-create the lock user for the LCM slot encoded in user.name."""
-    slot = self._slot_from_seam_user(user)
+    slot, _ = parse_tag(user.name or "")
+    if slot is None:
+        slot = user.user_id
     existing_user_id = await self._find_user_index_for_slot(slot)
     try:
         result = await self._driver.set_user(
@@ -377,54 +380,9 @@ async def async_set_user(self, user: User) -> SetUserResult:
         user_id=result["user_id"],
         created=existing_user_id is None,
     )
-
-
-def _slot_from_seam_user(self, user: User) -> int:
-    """Recover LCM slot from the tagged user name; fall back to user_id."""
-    if user.name:
-        slot, _ = parse_tag(user.name)
-        if slot is not None:
-            return slot
-    return user.user_id
-
-
-async def _find_user_index_for_slot(
-    self, slot: int, *, adopt_untagged: bool = True
-) -> int | None:
-    """Return the lock user_id LCM owns for slot.
-
-    Two-pass:
-    1. Canonical: a user whose name parses to this LCM slot.
-    2. Legacy adoption (writes only): an untagged user at the position
-       your lock used before 4.0.0 that owns a PIN at the slot. The
-       legacy pass MUST skip users already tagged for a different LCM
-       slot. Releases pass adopt_untagged=False.
-    """
-    users = await self.async_get_users()
-    try:
-        return next(
-            u.user_id
-            for u in users
-            if u.name and parse_tag(u.name)[0] == slot
-        )
-    except StopIteration:
-        if not adopt_untagged:
-            return None
-        # Replace the legacy-position predicate with whatever your
-        # pre-4.0.0 invariant was (e.g. user_id == slot for U3C,
-        # credential_index == slot for Matter).
-        return next(
-            (
-                u.user_id
-                for u in users
-                if u.user_id == slot
-                and parse_tag(u.name or "")[0] is None
-                for cred in u.pin_credentials
-                if cred.slot == slot
-            ),
-            None,
-        )
 ```
+
+`_find_user_index_for_slot(slot, *, adopt_untagged=True)` is yours to write. It looks for the user `self.slot_tag(user)` says is tagged for the slot, and, on the set path only, falls back to adopting the untagged user your lock used for that slot before 4.0.0. The two passes, the rules for each, and an example are in [[Provider State Management|Provider-State-Management#async_set_user-native-user-only]].
 
 ### `async_delete_user`
 
@@ -437,47 +395,20 @@ async def async_delete_user(self, user_id: int) -> None:
         raise LockDisconnected(f"delete user {user_id} failed: {err}") from err
 ```
 
+Full contract: [[Provider State Management|Provider-State-Management#async_delete_user-native-user-only]].
+
 ### Slot teardown hook
 
-When a user is removed from LCM config (or a lock is removed from an entry), the core releases each freed slot by calling `async_release_managed_slot(slot, written=...)`. `written` is `True` when LCM's store shows it wrote a PIN to that slot. The default implementation clears the slot, which is all a slot-only provider needs.
+When a user is removed from LCM config, or a lock is removed from an entry, the core releases each freed slot by calling `async_release_managed_slot(slot, written=...)`. The default clears the slot, which is all a slot-only provider needs.
 
-Native-user providers override it to remove only what LCM wrote: find the user by its LCM tag (never by legacy adoption), remove LCM's PIN, and delete the user only when that PIN is all it holds — deleting a user cascades to every credential on it, including any added in the vendor's app. A kept user loses LCM's tag. Never touch an untagged user.
+A native-user provider overrides it to remove only what LCM wrote: find the user by its LCM tag (`_find_user_index_for_slot(slot, adopt_untagged=False)`), remove LCM's PIN, and delete the user only when that PIN is all it holds; otherwise rename the user so it carries no tag. Never touch an untagged user, and on a lock without user records call `super()`. **Let errors propagate**: a failure you catch and log reads as a release that worked, and the code stays on the lock.
 
-**Let errors propagate.** The release is a retried worker clear: it is held after two failed tries with a `slot_clear_failed` repair and resumed after a restart. A `LockDisconnected` you catch and log reads as a release that worked, and the code stays on the lock.
-
-```python
-@override
-async def async_release_managed_slot(
-    self, slot: int, *, written: bool = False
-) -> None:
-    """Remove LCM's PIN for slot; delete its user only if that is all it holds."""
-    if not await self._supports_user_records():
-        await super().async_release_managed_slot(slot, written=written)
-        return
-    user_id = await self._find_user_index_for_slot(slot, adopt_untagged=False)
-    if user_id is None:
-        if written:
-            _LOGGER.warning(
-                "Lock %s: released slot %s, but no user carries LCM's tag for it",
-                self.lock.entity_id,
-                slot,
-            )
-        return
-    held = await self._driver.list_credentials(user_id=user_id)
-    lcm_pin = any(c.type == "pin" and c.slot == slot for c in held)
-    if len(held) == int(lcm_pin):
-        await self.async_delete_user(user_id)  # the cascade takes the PIN
-        return
-    if lcm_pin:
-        await self._delete_credential(
-            CredentialRef(user_id=user_id, type=CredentialType.PIN, slot=slot)
-        )
-    await self._driver.rename_user(user_id, name="")  # drop LCM's tag
-```
-
-`ZWaveJSLock.async_release_managed_slot` in `providers/zwave_js.py` is the reference implementation.
+The full rules and an example are in [[Provider State Management|Provider-State-Management#slot-teardown-hook]]; `ZWaveJSLock.async_release_managed_slot` in `providers/zwave_js.py` is the reference implementation.
 
 ## Complete Minimal Slot-Only Example
+
+<details>
+<summary>The whole provider in one file</summary>
 
 ```python
 """Module for SmartLock integration."""
@@ -591,6 +522,8 @@ class SmartLockLock(BaseLock):
         raise NotImplementedError
 ```
 
+</details>
+
 `SmartLockConnectionError`, `SmartLockDuplicateError` and `SmartLockRejectedError` stand for your integration's own exception types. Catch those, not `Exception`: anything untyped that escapes is treated as a provider bug, which is what it should be.
 
 ## Testing Your Provider
@@ -632,7 +565,7 @@ Mirror an existing provider: `tests/providers/akuvox/` or `tests/providers/virtu
 
 **Push updates not arriving**: ensure `supports_push` returns `True`. Verify `setup_push_subscription()` runs (the base calls it, via `subscribe_push_updates()`, during provider setup and on reconnect). Check that `self._push_credential_update(slot, SlotCredential)` is called with the right slot.
 
-**For native-user providers, the wrong slot is reported on push**: under the user-tag identity model, the lock's user_id and credential_index may differ from the LCM slot. The push handler must resolve the LCM slot via `parse_tag` on the owning user's name, not from lock-side indices. See the Matter provider's `_dispatch_lock_user_change` for the canonical pattern.
+**For native-user providers, the wrong slot is reported on push**: under the user-tag identity model, the lock's user_id and credential_index may differ from the LCM slot. The push handler must resolve the LCM slot from the owning user's tag, not from lock-side indices, and must count a bare-digit name as LCM's only where LCM could have written it (`self.slot_tag(user)` applies that rule to a `User`). See the Matter provider's `_dispatch_lock_user_change` for the canonical pattern.
 
 ### Debug logging
 
