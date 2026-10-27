@@ -71,6 +71,7 @@ Some Zigbee locks accept PIN codes but never report them back: every slot read g
 A lock that has never described any of its slots is treated as one that can't report its codes. For such a lock:
 
 - Lock Code Manager can't see codes set at the keypad, so it treats the slots it can't see as free. When you add the lock or add users, the dialog names the lock and the slots Lock Code Manager will use on it, and warns that any code set at the keypad in those slots will be replaced. This is a notice, not a question.
+- New users are placed starting from slot 1, so on these locks add codes through Lock Code Manager only, or keep any codes you set at the keypad in the highest slots.
 - A slot counts as in sync when the PIN Lock Code Manager last wrote there matches the configured PIN.
 - The lock card shows these slots as **Not reported**.
 
