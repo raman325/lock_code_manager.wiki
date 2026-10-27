@@ -457,4 +457,4 @@ The replacements take the config entry and the person's `name` where the old one
 
 ## Actions vs. provider methods
 
-If you're reading source code or contributing a new provider, note that the actions documented here are user-facing and registered on the `lock_code_manager` domain. They are distinct from the **provider methods** (`async_set_usercode`, `async_clear_usercode`, and the rest) that subclasses of `BaseLock` implement to talk to specific lock integrations. See [[Adding a Provider|Adding-a-Provider]] and [[Provider State Management|Provider-State-Management]] for the provider-side API.
+If you're reading source code or contributing a new provider, note that the actions documented here are user-facing and registered on the `lock_code_manager` domain. They are distinct from the **provider methods** (`async_set_credential`, `async_delete_credential`, and the rest) that subclasses of `BaseLock` implement to talk to specific lock integrations. See [[Adding a Provider|Adding-a-Provider]] and [[Provider State Management|Provider-State-Management]] for the provider-side API.
