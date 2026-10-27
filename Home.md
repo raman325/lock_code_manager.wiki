@@ -55,7 +55,7 @@ Welcome to the Lock Code Manager wiki!
 ## Supported Integrations
 
 - [[Akuvox-integration]] - Akuvox smart locks and intercoms
-- [[External-Keypads]] - Check and record codes entered at ESPHome keypads and other readers — no lock required
+- [[External-Keypads]] - Check and record codes entered at ESPHome keypads, Z-Wave alarm keypads and other readers — no lock required
 - [[Matter-integration]] - Matter-compatible locks
 - [[Schlage-integration]] - Schlage WiFi locks
 - [[Virtual-integration]] - Virtual locks: a credential store, and a way to try LCM without a real lock

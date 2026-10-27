@@ -46,6 +46,8 @@
 **Supported Integrations**
 - [[Akuvox|Akuvox-integration]]
 - [[External Keypads|External-Keypads]]
+  - [[ESPHome|External-Keypads-ESPHome]]
+  - [[Z-Wave alarm keypads|External-Keypads-Z-Wave]]
 - [[Matter|Matter-integration]]
 - [[Schlage|Schlage-integration]]
 - [[Virtual|Virtual-integration]]
