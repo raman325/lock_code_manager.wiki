@@ -274,4 +274,3 @@ The frontend is built with TypeScript 6.0 and provides Lovelace strategies (dash
 
 - [[Provider-State-Management]] — the provider contract: reads, writes, push, exceptions, hooks
 - [[Adding-a-Provider]] — step-by-step tutorial for implementing a new provider
-- [[Supporting-new-lock-integrations]] — higher-level guide on assessing integration feasibility

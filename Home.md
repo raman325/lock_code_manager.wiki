@@ -15,14 +15,15 @@ Welcome to the Lock Code Manager wiki!
 
 - [[Add-a-UI-for-lock-code-management]] - Overview and decision guide for the dashboard, strategies, and cards
 - [[UI-Strategies]] - Dashboard, view, and section strategies (let LCM generate UI from your config)
-- [[Custom-Cards]] - User card and lock-codes card (compose your own dashboard)
+- [[Custom-Cards]] - User card, add-user card and lock-codes card (compose your own dashboard)
 
 ## Features
 
-- [[Managing-Guests-and-Rentals]] - Patterns and paste-able recipes for guest codes that come and go
+- [[Managing-Guests-and-Rentals]] - Patterns for guest codes that come and go
+  - [[Recipes|Managing-Guests-and-Rentals-Recipes]] - Paste-able automations: a booking calendar, an ad-hoc guest, a code good for a fixed number of entries
 - [[Services-and-Actions]] - All registered actions: add and remove users, set/clear PINs, check a code entered elsewhere, generate random PINs
 - [[Blueprints]] - Usage limiting, calendar-driven PINs, acting on any credential use, and more
-- [[Tracking-lock-state-change-events]] - Listen for lock events in automations
+- [[Tracking-lock-state-change-events]] - The credential-used event and each user's event entity, for automations
 - [[Using-Condition-Entities]] - Control PIN access with calendars, schedules, and more
 - [[Unsupported-Condition-Entity-Integrations]] - Condition entities that don't work with LCM
 
@@ -33,9 +34,9 @@ Welcome to the Lock Code Manager wiki!
 
 ## Development
 
-- [[Development-Guide]] - Architecture overview and dev container setup
+- [[Development-Guide]] - How the code is organized, where the developer guides are, and how to run the tests
 - [[Adding-a-Provider]] - Step-by-step guide to add support for a new lock integration
-- [[Provider-State-Management]] - Understanding poll vs push modes
+- [[Provider-State-Management]] - The provider reference: reads, writes, push and poll, exceptions, hooks
 
 ## Troubleshooting
 
@@ -56,6 +57,8 @@ Welcome to the Lock Code Manager wiki!
 
 - [[Akuvox-integration]] - Akuvox smart locks and intercoms
 - [[External-Keypads]] - Check and record codes entered at ESPHome keypads, Z-Wave alarm keypads and other readers — no lock required
+  - [[ESPHome|External-Keypads-ESPHome]] - ESPHome keypad recipes
+  - [[Z-Wave alarm keypads|External-Keypads-Z-Wave]] - A Ring Alarm Keypad v2 arming and disarming Alarmo
 - [[Matter-integration]] - Matter-compatible locks
 - [[Schlage-integration]] - Schlage WiFi locks
 - [[Virtual-integration]] - Virtual locks: a credential store, and a way to try LCM without a real lock
