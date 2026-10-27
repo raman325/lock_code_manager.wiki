@@ -60,10 +60,10 @@ about who to remove without storing anything.
 > name with a template or use [Pattern 1](Managing-Guests-and-Rentals#pattern-1-rotate-a-standing-user-recommended-for-rentals),
 > where the user already exists and only the name and PIN change.
 
-If you would rather the code stop working at checkout **without** removing the
-user, pass `condition: calendar.bookings` to `add_user` and drop the second
-automation — the condition entity turns the code off when the event ends. The
-user stays, holding an inactive code, until you remove them.
+**Keep the remove automation: it's what revokes the code.** Don't replace it with
+`condition: calendar.bookings` on the guest. That calendar is on during every
+booking, so a guest kept around with it as their condition would get their code
+back during every later booking.
 
 ## 2. An ad-hoc guest, on demand
 

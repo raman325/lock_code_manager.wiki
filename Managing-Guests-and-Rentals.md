@@ -180,6 +180,10 @@ data:
   condition: calendar.bookings
 ```
 
+`calendar.bookings` limits the code to booking times, not to Sarah's booking: a
+shared calendar is on during every guest's booking. So add the guest when their
+stay starts, not ahead of time, and remove them when it ends.
+
 and when they leave:
 
 ```yaml
