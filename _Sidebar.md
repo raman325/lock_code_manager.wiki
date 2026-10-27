@@ -15,6 +15,7 @@
 
 **Features**
 - [[Managing Guests and Rentals|Managing-Guests-and-Rentals]]
+  - [[Recipes|Managing-Guests-and-Rentals-Recipes]]
 - [[Services and Actions|Services-and-Actions]]
 - [[Blueprints]]
 - [[Tracking lock state change events|Tracking-lock-state-change-events]]
