@@ -1,9 +1,8 @@
 # Migrating from keymaster
 
 A practical guide for switching from [keymaster](https://github.com/FutureTense/keymaster)
-to Lock Code Manager. The two integrations cover the same problem space —
-keymaster's per-slot features all have an LCM equivalent — but the modelling
-differs in a few places, so this page walks through the swap step by step.
+to Lock Code Manager. The two integrations cover the same problem space, but the
+modelling differs in a few places, so this page walks through the swap step by step.
 
 **The biggest difference is what you configure.** Keymaster gives you a fixed
 block of numbered slots and you fill them in. Lock Code Manager asks you to
@@ -41,9 +40,8 @@ Either way, clear them with your lock integration's clear-code service (e.g.
 which shows codes LCM doesn't manage and lets you clear them. You don't pick
 slot numbers in LCM, and you don't need to.
 
-**One thing LCM does that keymaster does not:** removing a user clears their
-PIN from the lock. Keymaster leaves it programmed, which is how locks
-accumulate codes nobody can account for.
+**Removing a user in LCM clears their PIN from the lock**, so once you've
+migrated, removing someone is all it takes to revoke their code.
 
 ## Feature mapping
 
@@ -60,7 +58,6 @@ accumulate codes nobody can account for.
 | `autolock_enabled` + day/night minimums | [Auto Re-lock][bp-autolock] blueprint |
 | Parent / child lock relationships (one primary, others bolted on) | One LCM entry listing multiple `lock.*` entities as peers — no primary/secondary hierarchy |
 | Auto-generated keymaster Lovelace dashboard | LCM ships its own dashboard / view / section strategies — see [UI Strategies][ui-strategies] |
-| Akuvox, Schlage, Z-Wave providers | Same — plus Matter, ZHA, Zigbee2MQTT, Z-Wave JS UI (MQTT), and Virtual |
 
 [bp-notifier]: https://github.com/raman325/lock_code_manager/wiki/Blueprints#slot-usage-notifier
 [bp-limiter]: https://github.com/raman325/lock_code_manager/wiki/Blueprints#slot-usage-limiter
@@ -201,20 +198,10 @@ it's harmless once it has no entries.
 
 ## Provider notes
 
-| Provider | Keymaster | LCM |
-| --- | --- | --- |
-| Z-Wave (`zwave_js`) | ✅ | ✅ — [Z-Wave integration](https://github.com/raman325/lock_code_manager/wiki/Z-Wave-integration) |
-| Schlage (`schlage`) | ✅ | ✅ — [Schlage integration](https://github.com/raman325/lock_code_manager/wiki/Schlage-integration) |
-| Akuvox (`local_akuvox`) | ✅ | ✅ — [Akuvox integration](https://github.com/raman325/lock_code_manager/wiki/Akuvox-integration) |
-| Matter | ❌ | ✅ — [Matter integration](https://github.com/raman325/lock_code_manager/wiki/Matter-integration) |
-| ZHA | ❌ | ✅ — [ZHA integration](https://github.com/raman325/lock_code_manager/wiki/ZHA-integration) |
-| Zigbee2MQTT (MQTT) | ❌ | ✅ — [Zigbee2MQTT integration](https://github.com/raman325/lock_code_manager/wiki/Zigbee2MQTT-integration) |
-| Z-Wave JS UI (MQTT) | ❌ | ✅ — [Z-Wave JS UI (MQTT)](https://github.com/raman325/lock_code_manager/wiki/Z-Wave-JS-UI-(MQTT)) |
-| Virtual (testing) | ❌ | ✅ — [Virtual integration](https://github.com/raman325/lock_code_manager/wiki/Virtual-integration) |
-
-If you're on a provider keymaster supports, the move is transparent at the
-lock level — the same `lock.*` entity that keymaster was talking to is
-what LCM will use.
+The move is transparent at the lock level: the same `lock.*` entity that
+keymaster was talking to is what LCM will use. Each lock integration's page,
+listed under **Supported Integrations** in the sidebar, covers its setup and
+limitations.
 
 ## Things that don't translate
 
