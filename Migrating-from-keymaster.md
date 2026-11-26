@@ -57,7 +57,7 @@ migrated, removing someone is all it takes to revoke their code.
 | `starting_code_slot` + `number_of_code_slots` | Nothing to configure — LCM allocates slot numbers by reading the lock, and each provider declares where its numbers stop |
 | `autolock_enabled` + day/night minimums | [Auto Re-lock][bp-autolock] blueprint |
 | Parent / child lock relationships (one primary, others bolted on) | One LCM entry listing multiple `lock.*` entities as peers — no primary/secondary hierarchy |
-| Auto-generated keymaster Lovelace dashboard | LCM ships its own dashboard / view / section strategies — see [UI Strategies][ui-strategies] |
+| Dashboard, view and section strategies (`custom:keymaster`) | Dashboard, view and section strategies (`custom:lock-code-manager`) — see [UI Strategies][ui-strategies] |
 
 [bp-notifier]: https://github.com/raman325/lock_code_manager/wiki/Blueprints#slot-usage-notifier
 [bp-limiter]: https://github.com/raman325/lock_code_manager/wiki/Blueprints#slot-usage-limiter
@@ -175,10 +175,15 @@ optional separate delays for daytime vs. nighttime.
 
 ### 9. Set up the dashboard
 
-Keymaster auto-generated a Lovelace dashboard per lock. LCM doesn't
-generate one automatically, but ships strategies that do the same job
-in a more composable way. See [UI Strategies][ui-strategies] for the
-options (one-click dashboard, view strategy, or section strategy), and
+Both integrations build their dashboards with Lovelace strategies, so this
+is mostly a change of strategy type: where your dashboard uses
+`custom:keymaster`, use `custom:lock-code-manager` for the
+[dashboard](https://github.com/raman325/lock_code_manager/wiki/UI-Strategies#dashboard-strategy)
+or [view](https://github.com/raman325/lock_code_manager/wiki/UI-Strategies#view-strategy).
+LCM has two
+[section strategies](https://github.com/raman325/lock_code_manager/wiki/UI-Strategies#section-strategies)
+instead of one: `custom:lock-code-manager-slot` for a user and
+`custom:lock-code-manager-lock` for a lock. See
 [Custom Cards](https://github.com/raman325/lock_code_manager/wiki/Custom-Cards)
 if you want to compose your own layout from LCM's building blocks.
 
@@ -205,9 +210,6 @@ limitations.
 
 ## Things that don't translate
 
-- **The auto-generated Lovelace dashboard** — rebuild via
-  [UI Strategies][ui-strategies] (often a one-line YAML strategy
-  reference covers the whole dashboard).
 - **Keymaster's autolock entity model** — replaced by the
   [Auto Re-lock][bp-autolock] automation blueprint. Behaviour is
   equivalent for the common day/night case; nuanced setups may need a
